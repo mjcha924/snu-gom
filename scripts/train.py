@@ -41,6 +41,7 @@ def main():
     parser.add_argument("--support-reference", action="store_true")
     parser.add_argument("--dense-lift", action="store_true")
     parser.add_argument("--short-support", action="store_true")
+    parser.add_argument("--arm-swing", type=float, default=0.25, help="v2 scripted shoulder swing amplitude (rad); 0 holds the arms")
     add_bam_arguments(parser)
     AppLauncher.add_app_launcher_args(parser)
     args = parser.parse_args()
@@ -54,6 +55,8 @@ def main():
         parser.error("Short support requires --support-reference")
     if args.num_envs < 1 or args.iterations < 1:
         parser.error("Environment count and iterations must be positive")
+    if not math.isfinite(args.arm_swing) or not 0 <= args.arm_swing <= 0.5:
+        parser.error("Arm swing must be between 0 and 0.5 rad")
     if not math.isfinite(args.reference_weight) or args.reference_weight < 0:
         parser.error("Reference weight must be finite and nonnegative")
     if args.reference_weight != 3.0 and not (args.reference or args.support_reference):
@@ -91,6 +94,7 @@ def main():
         cfg.scene_layout = args.scene
         cfg.speed = args.speed
         cfg.gait_period = args.gait_period
+        cfg.arm_swing_amplitude = args.arm_swing
         cfg.reference_assistance = args.reference or args.support_reference
         cfg.reference_reward_weight = args.reference_weight
         cfg.dense_lift_rewards = args.dense_lift
@@ -123,6 +127,7 @@ def main():
                         reference_speed_scale=cfg.reference_speed_scale,
                         reference_roll_pulse=cfg.reference_roll_pulse)
         settings.update(actuator_settings)
+        settings["arm_swing_amplitude"] = cfg.arm_swing_amplitude
         if args.checkpoint:
             saved = json.loads((args.checkpoint.resolve().parent / "config.json").read_text())
             if saved["model_hashes"] != MODEL["hashes"] or saved["source_hashes"] != source_hashes():

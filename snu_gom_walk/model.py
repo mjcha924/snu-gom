@@ -2,6 +2,7 @@
 
 import hashlib
 import itertools
+import os
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -10,13 +11,26 @@ from scipy.spatial.transform import Rotation
 
 
 ROOT = Path(__file__).resolve().parents[1]
-URDF = ROOT / "snu_gom_description/urdf/snu_gom_preview_relative.urdf"
+# v2 (default): arms + 6 mm longer hip roll links, see snu_gom_description/docs/v2/V2_CHANGES.md.
+# v1: the model used by every checkpoint up to November 2026. Select with SNU_GOM_MODEL=v1.
+MODELS = {
+    "v1": dict(urdf="snu_gom_description/urdf/snu_gom_preview_relative.urdf", config="snu_gom_description/config"),
+    "v2": dict(urdf="snu_gom_description/urdf/snu_gom_v2_relative.urdf", config="snu_gom_description/config/v2"),
+}
+MODEL_VERSION = os.environ.get("SNU_GOM_MODEL", "v2")
+if MODEL_VERSION not in MODELS:
+    raise ValueError(f"SNU_GOM_MODEL must be one of {sorted(MODELS)}, not {MODEL_VERSION!r}")
+URDF = ROOT / MODELS[MODEL_VERSION]["urdf"]
+CONFIG_DIR = ROOT / MODELS[MODEL_VERSION]["config"]
 LEG_JOINTS = [
     f"{side}_{joint}_joint"
     for side in ["left", "right"]
     for joint in ["hip_yaw", "hip_roll", "hip_pitch", "knee_pitch", "ankle_pitch"]
 ]
+# Observed joints (policy interface): unchanged between v1 and v2.
 ALL_JOINTS = LEG_JOINTS + ["neck_yaw_joint", "neck_pitch_joint"]
+# v2 shoulders: held at their neutral target like the neck; not actions, not observed.
+ARM_JOINTS = ["left_shoulder_joint", "right_shoulder_joint"] if MODEL_VERSION == "v2" else []
 FOOT_LINKS = ["left_foot_link", "right_foot_link"]
 
 
@@ -55,7 +69,7 @@ def forward_kinematics(positions):
 
 
 def stance_configuration(knee_angle, model):
-    positions = {name: 0.0 for name in ALL_JOINTS}
+    positions = {name: 0.0 for name in ALL_JOINTS + ARM_JOINTS}
     for side, knee_sign in [("left", 1), ("right", -1)]:
         positions[f"{side}_hip_pitch_joint"] = knee_angle / 2
         positions[f"{side}_knee_pitch_joint"] = knee_sign * knee_angle
@@ -122,8 +136,8 @@ def audit_model():
             corners = np.array(list(itertools.product([-1, 1], repeat=3))) * half
             transform = origin_matrix(collision)
             foot_corners[name] = (corners @ transform[:3, :3].T + transform[:3, 3]).tolist()
-    assert set(joints) == set(ALL_JOINTS)
-    for path in sorted((ROOT / "snu_gom_description/config").glob("*.csv")):
+    assert set(joints) == set(ALL_JOINTS + ARM_JOINTS)
+    for path in sorted(CONFIG_DIR.glob("*.csv")):
         hashes[str(path.relative_to(ROOT))] = hashlib.sha256(path.read_bytes()).hexdigest()
     lowest = min(
         (np.array(foot_corners[name]) @ frames[name][:3, :3].T + frames[name][:3, 3])[:, 2].min()
@@ -136,7 +150,30 @@ def audit_model():
         "joints": joints,
         "policy_joint_order": LEG_JOINTS,
         "observation_joint_order": ALL_JOINTS,
+        "held_arm_joints": ARM_JOINTS,
+        "model_version": MODEL_VERSION,
         "foot_corners": foot_corners,
         "initial_height": float(-lowest + 0.003),
         "hashes": hashes,
     }
+
+
+def arm_forward_signs():
+    """For each ARM_JOINTS entry: +1 if a positive shoulder angle moves that arm's
+    centre of mass forward (+X), -1 if backward. Read from the URDF, not assumed."""
+    robot = ET.parse(URDF).getroot()
+    children = {joint.get("name"): joint.find("child").get("link") for joint in robot.findall("joint")}
+    centers = {
+        link.get("name"): origin_matrix(link.find("inertial"))[:3, 3]
+        for link in robot.findall("link") if link.find("inertial") is not None
+    }
+    signs = []
+    for name in ARM_JOINTS:
+        link = children[name]
+        x = [(frames := forward_kinematics({name: angle}))[link][:3, :3] @ centers[link] + frames[link][:3, 3]
+             for angle in (-0.05, 0.05)]
+        delta = x[1][0] - x[0][0]
+        if abs(delta) < 1e-4:
+            raise ValueError(f"{name} does not swing the arm fore-aft")
+        signs.append(1.0 if delta > 0 else -1.0)
+    return signs

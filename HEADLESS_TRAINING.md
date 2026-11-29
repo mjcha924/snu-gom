@@ -69,6 +69,11 @@ python -m pip install torch==2.7.0 --index-url https://download.pytorch.org/whl/
 python -m unittest discover -s tests/walking -v
 ```
 
+**Robot model:** scripts use the v2 robot (arms, 6 mm longer hip roll links)
+by default. Set `SNU_GOM_MODEL=v1` to use the model that every checkpoint up
+to November 2026 was trained on. See
+[V2_CHANGES.md](snu_gom_description/docs/v2/V2_CHANGES.md).
+
 ## Run from the repository root
 
 ```bash
