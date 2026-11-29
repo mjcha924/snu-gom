@@ -95,7 +95,9 @@ def build_reference(samples=80, period=4.0, speed=0.01, clearance=0.005, lean=0.
                 center = root_rotation @ (frames[name][:3, :3] @ local_centers[name] + frames[name][:3, 3]) + translation
                 errors.extend((center - goals[foot_index]) / 0.02)
                 errors.extend(Rotation.from_matrix(rotation @ initial_frames[name][:3, :3].T).as_rotvec() / 0.3)
-            errors.append((values[11] - 0.156) / 0.005)
+            # Soft body-height target: 3.735 mm below the 0.30 rad stance height (was the
+            # absolute 0.156 m tuned on v1; relative so the taller v2 is not pulled down).
+            errors.append((values[11] - (height - 0.0037351340446624)) / 0.005)
             errors.extend(0.02 * (values[:10] - np.array([neutral[name] for name in LEG_JOINTS])))
             return errors
 

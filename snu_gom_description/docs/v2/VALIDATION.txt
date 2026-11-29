@@ -1,0 +1,10 @@
+V2 BUILD VALIDATION (tools/build_v2.py)
+Raw export bodies matched to config/v2/part_names.csv by geometry: 82 (worst 0.007 mm)
+Hip patch: right pitch joint moved [0.0, -6.003, 0.0] mm, left pitch joint moved [0.0, 6.003, 0.0] mm
+Paw shells seated flush with the foot plate (rotation about ankle axis, deg): {'right_paw_shell': 2.105, 'left_paw_shell': 4.214}
+Physical rigid bodies: 15; revolute joints: 14; prismatic: 0; continuous: 0
+Visual instances: 87; collision boxes: 39
+CAD part mass: 1.0302 kg; allowances: 0.4070 kg (28 enabled); total 1.4372 kg
+FK equivalence vs patched raw export: 21 poses x 87 visuals, max matrix error 6.24e-12 (paw shells, raw spin axis vs ankle axis: 7.7e-07)
+All rigid-body inertia tensors positive definite and satisfy the triangle inequality.
+NOT VALIDATED here: physics import, balance, walking, real masses, servo signs/IDs, mechanical limits.

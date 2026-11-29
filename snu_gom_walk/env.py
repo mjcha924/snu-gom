@@ -13,7 +13,8 @@ from isaaclab.sensors import ContactSensor, ContactSensorCfg
 from isaaclab.utils import configclass
 from isaaclab.utils.math import quat_apply, quat_apply_inverse
 
-from .model import ALL_JOINTS, FOOT_LINKS, LEG_JOINTS, ROOT, URDF, audit_model, stance_configuration
+from .model import ALL_JOINTS, ARM_JOINTS, FOOT_LINKS, LEG_JOINTS, ROOT, URDF, arm_forward_signs, audit_model, stance_configuration
+from .arm_swing import arm_swing_targets, effective_amplitude
 from .gait import gait_targets
 from .stepping import TouchdownTracker, reference_tracking_reward, supported_lift_rewards
 
@@ -45,6 +46,9 @@ class GomEnvCfg(DirectRLEnvCfg):
     reference_knee_amplitude = 0.25
     reference_speed_scale = 1.0
     reference_roll_pulse = False
+    # v2 only: scripted shoulder swing (rad) opposite the same-side leg; 0 holds the arms still.
+    # Capped so the swing stays under 90% of the shoulder velocity limit at this gait period.
+    arm_swing_amplitude = 0.25
     stiffness = 4.0
     damping = 0.08
     actuator_model = "implicit"
@@ -96,6 +100,12 @@ class GomEnvCfg(DirectRLEnvCfg):
                 joint_names_expr=["neck_.*"], stiffness=1.0, damping=0.04,
                 effort_limit_sim=0.15, velocity_limit_sim=1.0,
             ),
+            # v2 shoulders: scripted swing targets (arm_swing_amplitude), not policy actions.
+            **({"arms": ImplicitActuatorCfg(
+                joint_names_expr=ARM_JOINTS, stiffness=1.0, damping=0.04,
+                effort_limit_sim={name: MODEL["joints"][name]["effort"] for name in ARM_JOINTS},
+                velocity_limit_sim={name: MODEL["joints"][name]["velocity"] for name in ARM_JOINTS},
+            )} if ARM_JOINTS else {}),
         },
     )
 
@@ -146,6 +156,14 @@ class GomEnv(DirectRLEnv):
         assert names == LEG_JOINTS
         self.obs_ids, names = self.robot.find_joints(ALL_JOINTS, preserve_order=True)
         assert names == ALL_JOINTS
+        self.arm_ids, names = self.robot.find_joints(ARM_JOINTS, preserve_order=True) if ARM_JOINTS else ([], [])
+        assert names == ARM_JOINTS
+        self.arm_signs = arm_forward_signs()
+        self.arm_amplitude = 0.0
+        if ARM_JOINTS and cfg.arm_swing_amplitude > 0:
+            self.arm_amplitude = effective_amplitude(
+                cfg.arm_swing_amplitude, cfg.gait_period, min(MODEL["joints"][name]["velocity"] for name in ARM_JOINTS),
+            )
         self.foot_ids, _ = self.robot.find_bodies(FOOT_LINKS, preserve_order=True)
         self.contact_foot_ids, _ = self.contacts.find_bodies(FOOT_LINKS, preserve_order=True)
         self.nonfoot_ids = [index for index, name in enumerate(self.contacts.body_names) if name not in FOOT_LINKS]
@@ -213,6 +231,16 @@ class GomEnv(DirectRLEnv):
         max_change = self.robot.data.joint_vel_limits[:, self.leg_ids] * self.step_dt
         self.targets[:, self.leg_ids] = previous + torch.clamp(desired - previous, -max_change, max_change)
         self.actions = (self.targets[:, self.leg_ids] - baseline) / self.scales
+        if self.arm_ids:
+            self.targets[:, self.arm_ids] = self.arm_positions()
+
+    def arm_positions(self):
+        neutral = self.robot.data.default_joint_pos[:, self.arm_ids]
+        if self.arm_amplitude == 0:
+            return neutral
+        swing = arm_swing_targets(self.phase(), self.commands[:, 0], self.cfg.gait_period, self.arm_amplitude, self.arm_signs)
+        ramp = (self.episode_length_buf * self.step_dt / 2.0).clamp(0, 1)[:, None]  # same 2 s ramp as the reference
+        return neutral + swing * ramp
 
     def reference_positions(self):
         neutral = self.robot.data.default_joint_pos[:, self.leg_ids]
@@ -348,7 +376,8 @@ class GomEnv(DirectRLEnv):
             "slip": -200.0 * slip,
             "action_rate": -0.02 * (self.actions - self.previous_actions).square().sum(dim=-1),
             "effort": -0.02 * self.robot.data.applied_torque.square().sum(dim=-1),
-            "pose": -0.05 * (self.robot.data.joint_pos - self.robot.data.default_joint_pos).square().sum(dim=-1),
+            # Observed joints only: the scripted arm swing is not the policy's to penalise (same as v1).
+            "pose": -0.05 * (self.robot.data.joint_pos[:, self.obs_ids] - self.robot.data.default_joint_pos[:, self.obs_ids]).square().sum(dim=-1),
         }
         if self.reference_table is not None:
             terms["reference"] = reference_tracking_reward(

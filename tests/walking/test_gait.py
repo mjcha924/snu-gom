@@ -4,7 +4,7 @@ import unittest
 
 import numpy as np
 
-from snu_gom_walk.model import ALL_JOINTS, FOOT_LINKS, audit_model, forward_kinematics, stance_configuration
+from snu_gom_walk.model import ALL_JOINTS, ARM_JOINTS, FOOT_LINKS, audit_model, forward_kinematics, stance_configuration
 
 try:
     import torch
@@ -17,7 +17,7 @@ class StanceTests(unittest.TestCase):
     def test_crouch_respects_source_limits_and_floor(self):
         model = audit_model()
         positions, height, centers = stance_configuration(0.30, model)
-        self.assertEqual(set(positions), set(ALL_JOINTS))
+        self.assertEqual(set(positions), set(ALL_JOINTS + ARM_JOINTS))
         frames = forward_kinematics(positions)
         for name, angle in positions.items():
             self.assertGreaterEqual(angle, model["joints"][name]["lower"])

@@ -6,7 +6,13 @@ import xml.etree.ElementTree as ET
 
 import numpy as np
 
-from snu_gom_walk.model import ALL_JOINTS, FOOT_LINKS, LEG_JOINTS, ROOT, URDF, audit_model
+from snu_gom_walk.model import ALL_JOINTS, ARM_JOINTS, FOOT_LINKS, LEG_JOINTS, MODEL_VERSION, ROOT, URDF, audit_model
+
+# Per model version (SNU_GOM_MODEL): mass, bodies, visual meshes, collision boxes, initial height range.
+EXPECTED = {
+    "v1": dict(mass=1.19250734231, bodies=13, meshes=79, collisions=29, height=(0.15, 0.18)),
+    "v2": dict(mass=1.43720222191, bodies=15, meshes=87, collisions=39, height=(0.16, 0.19)),
+}[MODEL_VERSION]
 
 
 class DetailedRobotTests(unittest.TestCase):
@@ -16,15 +22,16 @@ class DetailedRobotTests(unittest.TestCase):
         cls.robot = ET.parse(URDF).getroot()
 
     def test_mass_and_joint_contract(self):
-        self.assertAlmostEqual(self.model["mass_kg"], 1.19250734231, places=8)
+        self.assertAlmostEqual(self.model["mass_kg"], EXPECTED["mass"], places=8)
         self.assertEqual(len(LEG_JOINTS), 10)
         self.assertEqual(len(ALL_JOINTS), 12)
-        self.assertEqual(set(self.model["joints"]), set(ALL_JOINTS))
-        self.assertEqual(len(self.model["body_masses"]), 13)
+        self.assertEqual(len(ARM_JOINTS), 2 if MODEL_VERSION == "v2" else 0)
+        self.assertEqual(set(self.model["joints"]), set(ALL_JOINTS + ARM_JOINTS))
+        self.assertEqual(len(self.model["body_masses"]), EXPECTED["bodies"])
 
     def test_relative_meshes_are_self_contained(self):
         meshes = self.robot.findall("link/visual/geometry/mesh")
-        self.assertEqual(len(meshes), 79)
+        self.assertEqual(len(meshes), EXPECTED["meshes"])
         for mesh in meshes:
             name = mesh.get("filename")
             self.assertFalse(Path(name).is_absolute())
@@ -45,13 +52,13 @@ class DetailedRobotTests(unittest.TestCase):
 
     def test_primitive_collision_and_foot_contract(self):
         collisions = self.robot.findall("link/collision")
-        self.assertEqual(len(collisions), 29)
+        self.assertEqual(len(collisions), EXPECTED["collisions"])
         self.assertTrue(all(collision.find("geometry/box") is not None for collision in collisions))
         self.assertEqual(set(self.model["foot_corners"]), set(FOOT_LINKS))
         for corners in self.model["foot_corners"].values():
             self.assertEqual(np.array(corners).shape, (8, 3))
-        self.assertGreater(self.model["initial_height"], 0.15)
-        self.assertLess(self.model["initial_height"], 0.18)
+        self.assertGreater(self.model["initial_height"], EXPECTED["height"][0])
+        self.assertLess(self.model["initial_height"], EXPECTED["height"][1])
 
 
 if __name__ == "__main__":

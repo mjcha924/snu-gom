@@ -1,0 +1,158 @@
+{
+ "step": "skeleton_01_v2-1.step",
+ "step_sha256": "151b57d2dd6408c09c8fed33f267422fcbd2a8189e75cbbdefb4fd83d3a109b4",
+ "raw_urdf_sha256": "612fc14d8521ef7a15ee3879ecdb90d1f077e0f4d9804c02020214fdcc35b2b7",
+ "registration": {
+  "anchors": 11,
+  "max_centroid_residual_mm": 0.497,
+  "step_to_urdf": [
+   [
+    -0.000886536,
+    0.999974493,
+    0.007087165,
+    0.075057901
+   ],
+   [
+    0.999999606,
+    0.000886279,
+    3.9424e-05,
+    0.038284821
+   ],
+   [
+    3.3141e-05,
+    0.007087197,
+    -0.999974885,
+    -0.07831219
+   ],
+   [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  ]
+ },
+ "note": "CAD side labels are viewer-relative: the STEP subassembly named 左髋 (left hip) is on the robot RIGHT (-Y) side. Robot-frame names are used here.",
+ "sides": {
+  "right": {
+   "raw_green_link": "xl330_1__body1",
+   "raw_pitch_joint": "fastened_11",
+   "mesh": "right_hip_roll_to_pitch_link.stl",
+   "mesh_sha256": "e100311674bb2a4d202d0c0965759287481de973e055d7ef714ff44bba099e28",
+   "hip_yaw_group_icp_rms_mm": 0.1363,
+   "icp_correction_deg": 0.5022,
+   "icp_correction_mm": [
+    -1.2383,
+    -0.0266,
+    0.3514
+   ],
+   "green_length_mm": {
+    "old": 52.7,
+    "new": 58.7
+   },
+   "green_volume_cm3": {
+    "old": 3.358,
+    "new": 3.5863
+   },
+   "pitch_motor_shift_mm": {
+    "measured": [
+     0.012,
+     -6.003,
+     -0.253
+    ],
+    "bbox_extent_change": [
+     0.005,
+     -0.016,
+     0.033
+    ],
+    "applied": [
+     0.0,
+     -6.003,
+     0.0
+    ]
+   },
+   "pitch_joint_origin_old": {
+    "xyz": "-0.0184991 -0.000877146 -0.00801653",
+    "rpy": "-2.07126e-15 -7.62429e-20 -5.99502e-18"
+   },
+   "pitch_joint_origin_new": {
+    "xyz": "-0.0245016117233 -0.000877229540974 -0.00801656939342",
+    "rpy": "-2.07309110177e-15 0 -5.99529920067e-18"
+   },
+   "inertial": {
+    "mass": 3.586317213749011e-06,
+    "com": [
+     -0.02100032421685863,
+     -0.002265905183067623,
+     0.000184403329228066
+    ],
+    "ixx": 1.3240021968466216e-10,
+    "ixy": 4.003753937834076e-11,
+    "ixz": 9.199875592958697e-13,
+    "iyy": 1.2653128627944953e-09,
+    "iyz": 1.399391180982364e-12,
+    "izz": 1.191641653550182e-09
+   }
+  },
+  "left": {
+   "raw_green_link": "pitch2_1__body1",
+   "raw_pitch_joint": "fastened_18",
+   "mesh": "left_hip_roll_to_pitch_link.stl",
+   "mesh_sha256": "e78ae720131fc70f6d87ed41ed43d241bd2a0da42561792f67b4d4fe501f858a",
+   "hip_yaw_group_icp_rms_mm": 0.1347,
+   "icp_correction_deg": 0.5013,
+   "icp_correction_mm": [
+    -1.2432,
+    -0.0064,
+    0.3356
+   ],
+   "green_length_mm": {
+    "old": 52.77,
+    "new": 58.78
+   },
+   "green_volume_cm3": {
+    "old": 3.358,
+    "new": 3.5863
+   },
+   "pitch_motor_shift_mm": {
+    "measured": [
+     -0.028,
+     6.003,
+     -0.294
+    ],
+    "bbox_extent_change": [
+     -0.032,
+     -0.001,
+     -0.056
+    ],
+    "applied": [
+     0.0,
+     6.003,
+     0.0
+    ]
+   },
+   "pitch_joint_origin_old": {
+    "xyz": "0.0185673 -0.000845959 -0.00786064",
+    "rpy": "-2.86188e-13 7.1426e-14 -6.53518e-15"
+   },
+   "pitch_joint_origin_new": {
+    "xyz": "0.0245703889579 -0.000840381625009 -0.00786050365756",
+    "rpy": "-2.86188672069e-13 7.14983627859e-14 -6.53502859467e-15"
+   },
+   "inertial": {
+    "mass": 3.58631656144293e-06,
+    "com": [
+     0.020995230453505393,
+     -0.0022429062581265,
+     0.00036111068370271504
+    ],
+    "ixx": 1.3257123350321718e-10,
+    "ixy": -4.1318342541832826e-11,
+    "ixz": -9.235184998822215e-12,
+    "iyy": 1.2652205309291815e-09,
+    "iyz": 1.0813279168463973e-12,
+    "izz": 1.191561405381036e-09
+   }
+  }
+ }
+}
