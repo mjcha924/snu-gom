@@ -118,6 +118,16 @@ class GomEnvCfg(DirectRLEnvCfg):
     relaxed_termination = False
     # step_rewards: reward foot air time at touchdown and single support while moving.
     step_rewards = False
+    # natural_rewards: tighter level-torso reward, penalties on roll/pitch rate and sideways body velocity,
+    # and on leg joint motion while commanded to stand.
+    natural_rewards = False
+    # head_stabilization: the neck (yaw + pitch; no roll joint) counters torso pitch and heading wobble
+    # around a ~1 s smoothed heading, so the head looks steady. Scripted, not a policy action.
+    head_stabilization = False
+    # command_resample_s: during training, every this many seconds each robot gets a new forward command:
+    # 0 (stop) with stop_probability, else uniform in [0.04, speed]. None keeps one command per episode.
+    command_resample_s = None
+    stop_probability = 0.3
     actuator_model = "implicit"
     bam_parameters = None
     bam_voltage = None
@@ -289,6 +299,16 @@ class GomEnv(DirectRLEnv):
         self.last_metrics = {}
         self.last_terminal = {}
         self.touchdowns = TouchdownTracker(self.num_envs, self.step_dt, self.device)
+        self.neck_ids, names = self.robot.find_joints(["neck_yaw_joint", "neck_pitch_joint"], preserve_order=True)
+        self.neck_signs = torch.tensor([
+            -1.0 if MODEL["joints"]["neck_yaw_joint"]["axis_at_neutral"][2] < 0 else 1.0,
+            1.0 if MODEL["joints"]["neck_pitch_joint"]["axis_at_neutral"][1] > 0 else -1.0,
+        ], device=self.device)
+        self.neck_limits = torch.tensor([
+            [MODEL["joints"][n]["lower"], MODEL["joints"][n]["upper"]] for n in ["neck_yaw_joint", "neck_pitch_joint"]
+        ], device=self.device)
+        self.heading_ref = torch.zeros(self.num_envs, device=self.device)
+        self.command_timer = torch.zeros(self.num_envs, device=self.device)
 
     def _override_paw_mass(self, paw_mass):
         if not 0.005 <= paw_mass <= 0.2:
@@ -352,6 +372,32 @@ class GomEnv(DirectRLEnv):
         self.actions = (self.targets[:, self.leg_ids] - baseline) / self.scales
         if self.arm_ids:
             self.targets[:, self.arm_ids] = self.arm_positions()
+        if self.cfg.command_resample_s and not self.cfg.evaluation:
+            self.command_timer += self.step_dt
+            due = self.command_timer >= self.cfg.command_resample_s
+            if due.any():
+                ids = due.nonzero(as_tuple=False).squeeze(-1)
+                self.command_timer[ids] = 0
+                speed = 0.04 + (self.cfg.speed - 0.04) * torch.rand(len(ids), device=self.device)
+                stop = torch.rand(len(ids), device=self.device) < self.cfg.stop_probability
+                self.commands[ids, 0] = torch.where(stop, torch.zeros_like(speed), speed)
+        if self.cfg.head_stabilization:
+            self.targets[:, self.neck_ids] = self.head_targets()
+
+    def torso_yaw_pitch(self):
+        q = self.robot.data.root_quat_w  # w, x, y, z
+        yaw = torch.atan2(2 * (q[:, 0] * q[:, 3] + q[:, 1] * q[:, 2]), 1 - 2 * (q[:, 2].square() + q[:, 3].square()))
+        pitch = torch.asin(self.robot.data.projected_gravity_b[:, 0].clamp(-1, 1))  # + = nose down
+        return yaw, pitch
+
+    def head_targets(self):
+        yaw, pitch = self.torso_yaw_pitch()
+        wrap = lambda a: torch.remainder(a + math.pi, 2 * math.pi) - math.pi
+        alpha = self.step_dt / 1.0  # ~1 s smoothing: cancel step wobble, follow real turns
+        self.heading_ref = wrap(self.heading_ref + alpha * wrap(yaw - self.heading_ref))
+        # Head world yaw = torso yaw + sign * q_yaw; head world pitch = torso pitch + sign * q_pitch.
+        desired = torch.stack([-wrap(yaw - self.heading_ref), -pitch], dim=-1) / self.neck_signs
+        return torch.clamp(desired, self.neck_limits[:, 0], self.neck_limits[:, 1])
 
     def arm_positions(self):
         neutral = self.robot.data.default_joint_pos[:, self.arm_ids]
@@ -527,6 +573,12 @@ class GomEnv(DirectRLEnv):
             stable = (-gravity[:, 2] > 0.9) & ~self.reset_terminated
             terms["clearance"] = 4.0 * lift * stable
             terms["unloading"] = 2.0 * unloading * stable
+        if self.cfg.natural_rewards:
+            standing = (self.commands[:, 0] <= 0.005).float()
+            terms["level"] = 1.0 * torch.exp(-gravity[:, :2].square().sum(dim=-1) / 0.0025)  # ~3 deg scale
+            terms["sway_rate"] = -0.2 * angular[:, 0].square() - 0.1 * angular[:, 1].square()
+            terms["lateral"] = -20.0 * velocity[:, 1].square()
+            terms["stand_still"] = -0.05 * self.robot.data.joint_vel[:, self.leg_ids].square().sum(dim=-1) * standing
         if self.cfg.step_rewards:
             moving = (self.commands[:, 0] > 0.005).float()
             first = self.contacts.compute_first_contact(self.step_dt)[:, self.contact_foot_ids]
@@ -579,4 +631,6 @@ class GomEnv(DirectRLEnv):
                 standing = torch.rand(len(env_ids), device=self.device) < 0.15
                 self.commands[env_ids[standing], 0] = 0
         self.phase_offsets[env_ids] = 0
+        self.heading_ref[env_ids] = 0
+        self.command_timer[env_ids] = 0
         self.episode_returns[env_ids] = 0

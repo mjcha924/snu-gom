@@ -58,6 +58,10 @@ def main():
     parser.add_argument("--relaxed-termination", action="store_true", help="end episodes only on non-foot contact, base < 8 cm or tilt > 75 deg")
     parser.add_argument("--step-rewards", action="store_true", help="reward foot air time at touchdown and single support")
     parser.add_argument("--foot-clearance", type=float, help="swing sole height target (m) for the gait-clock rewards")
+    parser.add_argument("--natural-rewards", action="store_true", help="level torso, low roll/pitch rate and sideways velocity, still when stopped")
+    parser.add_argument("--head-stabilization", action="store_true", help="neck counters torso pitch and heading wobble (scripted)")
+    parser.add_argument("--command-resample", type=float, help="seconds between new forward commands during training (includes stops)")
+    parser.add_argument("--stop-probability", type=float, default=0.3)
     parser.add_argument("--init-from", type=Path, help="start a NEW experiment from another run's actor/critic weights")
     parser.add_argument("--record-training-steps", type=int, default=0,
                         help="save every robot's pose for this many control steps at the start and end of training (for videos)")
@@ -138,6 +142,10 @@ def main():
             cfg.speed_overrides = {name: (4.5 if name in XC330_JOINTS else 6.0) for name in LEG_JOINTS}
         cfg.relaxed_termination = args.relaxed_termination
         cfg.step_rewards = args.step_rewards
+        cfg.natural_rewards = args.natural_rewards
+        cfg.head_stabilization = args.head_stabilization
+        cfg.command_resample_s = args.command_resample
+        cfg.stop_probability = args.stop_probability
         if args.xc330_effort is not None:
             # Joints whose motor_model is XC330-M288-T in the robot's joint_parameters.csv.
             cfg.effort_overrides = {name: args.xc330_effort for name in XC330_JOINTS}
@@ -186,6 +194,12 @@ def main():
             settings["relaxed_termination"] = True
         if cfg.step_rewards:
             settings["step_rewards"] = True
+        if cfg.natural_rewards:
+            settings["natural_rewards"] = True
+        if cfg.head_stabilization:
+            settings["head_stabilization"] = True
+        if cfg.command_resample_s:
+            settings.update(command_resample_s=cfg.command_resample_s, stop_probability=cfg.stop_probability)
         if cfg.paw_shell_mass is not None:
             settings["paw_shell_mass"] = cfg.paw_shell_mass
         if cfg.dense_lift_sole_mean:
