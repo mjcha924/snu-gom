@@ -559,12 +559,13 @@ class GomEnv(DirectRLEnv):
             phase = self.phase()
             opposite_swing_start = torch.tensor([0.60, 0.10], device=self.device)
             wave = -torch.cos(2 * math.pi * (phase[:, None] - opposite_swing_start))
+            # Ease only the swing envelope in/out (~0.2 s) when starting or stopping; filtering the oscillation
+            # itself would act as a low-pass and halve the swing at the gait frequency.
             scale = (self.commands[:, :1] / 0.1).clamp(0, 1)
+            alpha = self.step_dt / 0.2
+            self.arm_offsets = self.arm_offsets + alpha * (scale.expand_as(self.arm_offsets) - self.arm_offsets)
             signs = torch.as_tensor(self.arm_signs, device=self.device, dtype=wave.dtype)
-            target = self.arm_amplitude * wave * scale * signs
-            alpha = self.step_dt / 0.2  # ease in/out when starting or stopping
-            self.arm_offsets = self.arm_offsets + alpha * (target - self.arm_offsets)
-            return neutral + self.arm_offsets
+            return neutral + self.arm_amplitude * wave * self.arm_offsets * signs
         swing = arm_swing_targets(self.phase(), self.commands[:, 0], self.cfg.gait_period, self.arm_amplitude, self.arm_signs)
         ramp = (self.episode_length_buf * self.step_dt / 2.0).clamp(0, 1)[:, None]  # same 2 s ramp as the reference
         return neutral + swing * ramp
