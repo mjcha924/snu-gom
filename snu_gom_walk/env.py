@@ -105,6 +105,41 @@ def mesh_paw_urdf(rocker_radius=None, hip_pitch_shift=None, mesh_paws=True, neck
     return out
 
 
+def randomization_events():
+    """Isaac Lab event terms for sim-to-real randomization (ranges are planning guesses, not measurements)."""
+    import isaaclab.envs.mdp as mdp
+    from isaaclab.managers import EventTermCfg, SceneEntityCfg
+
+    @configclass
+    class RandomizationEventsCfg:
+        friction = EventTermCfg(func=mdp.randomize_rigid_body_material, mode="startup", params={
+            "asset_cfg": SceneEntityCfg("robot", body_names=".*"), "static_friction_range": (0.4, 1.3),
+            "dynamic_friction_range": (0.3, 1.2), "restitution_range": (0.0, 0.0), "num_buckets": 64,
+            "make_consistent": True,
+        })
+        torso_mass = EventTermCfg(func=mdp.randomize_rigid_body_mass, mode="startup", params={
+            "asset_cfg": SceneEntityCfg("robot", body_names="base_.*"), "mass_distribution_params": (-0.08, 0.12),
+            "operation": "add",
+        })
+        torso_com = EventTermCfg(func=mdp.randomize_rigid_body_com, mode="startup", params={
+            "asset_cfg": SceneEntityCfg("robot", body_names="base_.*"),
+            "com_range": {"x": (-0.01, 0.01), "y": (-0.01, 0.01), "z": (-0.01, 0.01)},
+        })
+        motor_gains = EventTermCfg(func=mdp.randomize_actuator_gains, mode="reset", params={
+            "asset_cfg": SceneEntityCfg("robot", joint_names=LEG_JOINTS), "stiffness_distribution_params": (0.8, 1.2),
+            "damping_distribution_params": (0.7, 1.3), "operation": "scale",
+        })
+        joint_friction = EventTermCfg(func=mdp.randomize_joint_parameters, mode="startup", params={
+            "asset_cfg": SceneEntityCfg("robot", joint_names=LEG_JOINTS), "friction_distribution_params": (0.0, 0.01),
+            "armature_distribution_params": (1e-4, 1e-3), "operation": "abs",
+        })
+        push = EventTermCfg(func=mdp.push_by_setting_velocity, mode="interval", interval_range_s=(3.0, 6.0), params={
+            "velocity_range": {"x": (-0.15, 0.15), "y": (-0.15, 0.15)},
+        })
+
+    return RandomizationEventsCfg()
+
+
 # Paw shell CAD mass estimate per foot (config/v2/component_masses.csv, left/right_paw_shell).
 PAW_SHELL_CAD_MASS = 0.0922864048
 
@@ -168,6 +203,14 @@ class GomEnvCfg(DirectRLEnvCfg):
     # natural_arms: sinusoidal shoulder swing at the gait frequency (each arm opposite its same-side leg),
     # scaled by commanded speed (full at 0.1 m/s), eased in/out over ~0.2 s, shoulder speed limit 6 rad/s.
     natural_arms = False
+    # carpet: home-scene rug as a real collider (see home.build_home), e.g. {"thickness": 0.006,
+    # "static_friction": 1.0, "dynamic_friction": 0.9, "compliant_stiffness": 1e4, "compliant_damping": 150}.
+    carpet = None
+    # randomize: training-time domain randomization for sim-to-real (friction, torso mass/CoM, motor gains,
+    # joint friction/armature, pushes, sensor noise, one-step action delay). Off in evaluation unless
+    # randomize_in_evaluation.
+    randomize = False
+    randomize_in_evaluation = False
     # speed_overrides: {joint_name: rad/s} replacing the provisional 1 rad/s leg speed limit (sim only).
     speed_overrides = None
     # relaxed_termination: end episodes only when a non-foot body touches something, the base drops below
@@ -317,6 +360,9 @@ class GomEnv(DirectRLEnv):
             cfg.robot.spawn.usd_dir = str(Path(cfg.robot.spawn.usd_dir).with_name(Path(cfg.robot.spawn.usd_dir).name + suffix))
         elif cfg.paw_collision != "box":
             raise ValueError("paw_collision must be 'box' or 'mesh'")
+        self.randomizing = cfg.randomize and (not cfg.evaluation or cfg.randomize_in_evaluation)
+        if self.randomizing:
+            cfg.events = randomization_events()
         super().__init__(cfg, render_mode, **kwargs)
         self.leg_effort_limits = torch.tensor(self.leg_effort_limits, device=self.device)
         speeds = getattr(cfg.robot.actuators["legs"], "velocity_limit_sim", None)
@@ -383,6 +429,8 @@ class GomEnv(DirectRLEnv):
         self.command_timer = torch.zeros(self.num_envs, device=self.device)
         self.filtered_targets = self.robot.data.default_joint_pos[:, self.leg_ids].clone()
         self.arm_offsets = torch.zeros(self.num_envs, len(self.arm_ids), device=self.device)
+        self.last_raw_actions = torch.zeros(self.num_envs, 10, device=self.device)
+        self.delay_mask = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
 
     def _override_paw_mass(self, paw_mass):
         if not 0.005 <= paw_mass <= 0.2:
@@ -426,7 +474,7 @@ class GomEnv(DirectRLEnv):
         if self.cfg.scene_layout == "home":
             from .home import build_home
 
-            build_home("/World/envs/env_0/Home")
+            build_home("/World/envs/env_0/Home", carpet=self.cfg.carpet)
         self.scene.clone_environments(copy_from_source=False)
         self.scene.filter_collisions(global_prim_paths=["/World/floor"])
         self.scene.articulations["robot"] = self.robot
@@ -435,6 +483,10 @@ class GomEnv(DirectRLEnv):
         light.func("/World/Light", light)
 
     def _pre_physics_step(self, actions):
+        if self.randomizing:  # one-step (20 ms) action delay for a random subset of robots
+            delayed = torch.where(self.delay_mask[:, None], self.last_raw_actions, actions)
+            self.last_raw_actions = actions.clone()
+            actions = delayed
         self.previous_actions.copy_(self.actions)
         baseline = self.reference_positions()
         desired = baseline + actions.clamp(-1, 1) * self.scales
@@ -551,9 +603,15 @@ class GomEnv(DirectRLEnv):
             self.actions,
             clock,
         ], dim=-1)
+        clean = policy
+        if self.randomizing:
+            # ang vel (3), gravity (3), commands (3), joint pos (12), joint vel (12), actions (10), clock (2)
+            scale = torch.tensor([0.05] * 3 + [0.03] * 3 + [0.0] * 3 + [0.01] * 12 + [0.15] * 12 + [0.0] * 12,
+                                 device=self.device)
+            policy = policy + (torch.rand_like(policy) * 2 - 1) * scale
         contacts, heights = self.foot_state()
         critic = torch.cat([
-            policy, self.robot.data.root_lin_vel_b,
+            clean, self.robot.data.root_lin_vel_b,
             self.robot.data.root_pos_w[:, 2:3], contacts.float(), heights,
             self.robot.data.applied_torque[:, self.leg_ids],
         ], dim=-1)
@@ -727,5 +785,8 @@ class GomEnv(DirectRLEnv):
         self.heading_ref[env_ids] = 0
         self.filtered_targets[env_ids] = positions[:, self.leg_ids]
         self.arm_offsets[env_ids] = 0
+        self.last_raw_actions[env_ids] = 0
+        if self.randomizing:
+            self.delay_mask[env_ids] = torch.rand(len(env_ids), device=self.device) < 0.5
         self.command_timer[env_ids] = 0
         self.episode_returns[env_ids] = 0

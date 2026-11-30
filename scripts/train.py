@@ -27,7 +27,8 @@ def main():
     from isaaclab.app import AppLauncher
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("--task", choices=["stand", "walk"], default="walk")
+    parser.add_argument("--task", choices=["stand", "walk", "getup"], default="walk")
+    parser.add_argument("--getup-strong", action="store_true", help="getup: near-datasheet stall torques (XC330 0.8, XL330 0.45 N·m)")
     parser.add_argument("--num-envs", type=int, default=64)
     parser.add_argument("--iterations", type=int, default=20)
     parser.add_argument("--checkpoint", type=Path)
@@ -64,6 +65,8 @@ def main():
     parser.add_argument("--command-resample", type=float, help="seconds between new forward commands during training (includes stops)")
     parser.add_argument("--stop-probability", type=float, default=0.3)
     parser.add_argument("--natural-arms", action="store_true", help="sinusoidal speed-scaled shoulder swing, 6 rad/s shoulder limit")
+    parser.add_argument("--carpet", action="store_true", help="home scene: real 6 mm rug collider with carpet friction (1.0/0.9) and soft pile")
+    parser.add_argument("--randomize", action="store_true", help="domain randomization (friction, torso mass/CoM, gains, joints, pushes, noise, delay)")
     parser.add_argument("--neck-roll", action="store_true", help="sim-only neck roll motor (with --head-stabilization it levels the head)")
     parser.add_argument("--smooth-actions", action="store_true", help="low-pass leg targets (alpha 0.5) and 5x action-rate penalty")
     parser.add_argument("--action-rate-weight", type=float, help="override the action-rate penalty weight (default 0.02; 0.1 with --smooth-actions)")
@@ -146,6 +149,10 @@ def main():
         cfg.hip_pitch_shift = args.hip_pitch_shift
         cfg.neck_roll = args.neck_roll
         cfg.natural_arms = args.natural_arms
+        cfg.randomize = args.randomize
+        if args.carpet:
+            cfg.carpet = {"thickness": 0.006, "static_friction": 1.0, "dynamic_friction": 0.9,
+                          "compliant_stiffness": 1.0e4, "compliant_damping": 150.0}
         if args.datasheet_speed:
             cfg.speed_overrides = {name: (4.5 if name in XC330_JOINTS else 6.0) for name in LEG_JOINTS}
         cfg.relaxed_termination = args.relaxed_termination
@@ -206,6 +213,12 @@ def main():
             settings["neck_roll"] = True
         if cfg.natural_arms:
             settings["natural_arms"] = True
+        if args.task == "getup":
+            settings.update(getup_strong=args.getup_strong, episode_length_s=6.0)
+        if cfg.randomize:
+            settings["randomize"] = True
+        if cfg.carpet:
+            settings["carpet"] = cfg.carpet
         if cfg.speed_overrides:
             settings["speed_overrides"] = cfg.speed_overrides
         if cfg.relaxed_termination:
@@ -257,7 +270,14 @@ def main():
         for directory in ["snu_gom_walk", "scripts"]:
             shutil.copytree(ROOT / directory, run_dir / "source" / directory, ignore=shutil.ignore_patterns("__pycache__"))
         configure_asset_cache(cfg, MODEL)
-        env = GomEnv(cfg)
+        if args.task == "getup":
+            from snu_gom_walk.getup import GomGetupEnv
+
+            cfg.getup_strong = args.getup_strong
+            cfg.episode_length_s = 6.0
+            env = GomGetupEnv(cfg)
+        else:
+            env = GomEnv(cfg)
         if env.bam_audit is not None:
             (run_dir / "bam-runtime-audit.json").write_text(json.dumps(env.bam_audit, indent=2) + "\n")
         if env.reference_report is not None:
