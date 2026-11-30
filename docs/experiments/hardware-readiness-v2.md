@@ -101,6 +101,10 @@ noise-free ([eval JSON](data/robust-walk-v1-eval-20x20s-home-carpet.json)): **20
 (2.02–2.08) at a 0.1 m/s command, peak sole lift 18.6 mm, both feet down 14.5%, peak torque 0.97 N·m
 (near XC330 stall). It veers: +263 mm sideways (155–442) and +21.8° heading per 20 s, so a heading
 correction is needed (the policy does not observe absolute heading).
+A first attempt (`--heading-hold`: yaw-rate command = 1.5 × heading error, fine-tuned 600 updates) fixes
+the heading (+0.2°, 21 mm sideways per 20 s) but regresses walking: 0.12 m in 20 s, the robot stops in
+front of the rug because the step-up disturbs its heading. Not adopted; next try a gentler gain or heading
+hold throughout the curriculum. 방향 유지 미세조정은 방향은 고쳤지만 카펫 앞에서 멈춰 채택하지 않았습니다.
 20회 × 20초: 20/20 성공, 2.06 m, 다만 20초당 왼쪽 263 mm·방향 +21.8° 틀어짐(방향 보정 필요).
 
 Final policy, nominal: 0.101 m/s, torso roll 10° RMS but **head roll 1.9° RMS** (the stiff
