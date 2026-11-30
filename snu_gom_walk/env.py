@@ -245,6 +245,9 @@ class GomEnvCfg(DirectRLEnvCfg):
     heading_rate_cap = 0.4
     # lateral_hold: outside the policy, set the sideways velocity command from the sideways offset from the
     # spawn line (gain x offset, capped), so the robot stops crabbing. On hardware this needs odometry.
+    # omni_commands: when a walking command is drawn (reset or resample), half the time also draw a random
+    # sideways speed (+-0.04 m/s) and yaw rate (+-0.3 rad/s), so the policy learns to steer.
+    omni_commands = False
     lateral_hold = False
     lateral_gain = 0.5
     lateral_speed_cap = 0.03
@@ -544,6 +547,7 @@ class GomEnv(DirectRLEnv):
                 speed = 0.04 + (self.cfg.speed - 0.04) * torch.rand(len(ids), device=self.device)
                 stop = torch.rand(len(ids), device=self.device) < self.cfg.stop_probability
                 self.commands[ids, 0] = torch.where(stop, torch.zeros_like(speed), speed)
+                self.draw_steering(ids)
         if self.cfg.heading_hold:
             yaw, _ = self.torso_yaw_pitch()
             error = torch.remainder(-yaw + math.pi, 2 * math.pi) - math.pi  # target heading 0 (spawn)
@@ -555,6 +559,15 @@ class GomEnv(DirectRLEnv):
             self.commands[:, 1] = (-self.cfg.lateral_gain * offset).clamp(-cap, cap) * (self.commands[:, 0] > 0.005)
         if self.cfg.head_stabilization:
             self.targets[:, self.neck_ids] = self.head_targets()
+
+    def draw_steering(self, ids):
+        self.commands[ids, 1:] = 0
+        if not self.cfg.omni_commands or self.cfg.evaluation:
+            return
+        n = len(ids)
+        walking = (self.commands[ids, 0] > 0.005) & (torch.rand(n, device=self.device) < 0.5)
+        self.commands[ids, 1] = (torch.rand(n, device=self.device) * 2 - 1) * 0.04 * walking
+        self.commands[ids, 2] = (torch.rand(n, device=self.device) * 2 - 1) * 0.3 * walking
 
     def torso_yaw_pitch(self):
         q = self.robot.data.root_quat_w  # w, x, y, z
@@ -825,6 +838,7 @@ class GomEnv(DirectRLEnv):
             if not self.cfg.evaluation:
                 standing = torch.rand(len(env_ids), device=self.device) < 0.15
                 self.commands[env_ids[standing], 0] = 0
+        self.draw_steering(env_ids)
         self.phase_offsets[env_ids] = 0
         self.heading_ref[env_ids] = 0
         self.filtered_targets[env_ids] = positions[:, self.leg_ids]

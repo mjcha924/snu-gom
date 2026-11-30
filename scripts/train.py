@@ -75,6 +75,7 @@ def main():
     parser.add_argument("--neck-roll", action="store_true", help="sim-only neck roll motor (with --head-stabilization it levels the head)")
     parser.add_argument("--heading-hold", action="store_true", help="yaw-rate command from heading error (stops veering)")
     parser.add_argument("--heading-gain", type=float, default=1.5)
+    parser.add_argument("--omni-commands", action="store_true", help="random sideways speed and yaw rate commands while walking")
     parser.add_argument("--lateral-hold", action="store_true", help="sideways velocity command from sideways offset (stops crabbing)")
     parser.add_argument("--heading-rate-cap", type=float, default=0.4, help="rad/s")
     parser.add_argument("--smooth-actions", action="store_true", help="low-pass leg targets (alpha 0.5) and 5x action-rate penalty")
@@ -161,6 +162,7 @@ def main():
         cfg.heading_hold = args.heading_hold
         cfg.heading_gain, cfg.heading_rate_cap = args.heading_gain, args.heading_rate_cap
         cfg.lateral_hold = args.lateral_hold
+        cfg.omni_commands = args.omni_commands
         cfg.randomize = args.randomize
         cfg.randomize_disturbances = not args.randomize_physics_only
         if args.carpet:
@@ -229,6 +231,8 @@ def main():
             settings["natural_arms"] = True
         if cfg.heading_hold:
             settings.update(heading_hold=True, heading_gain=cfg.heading_gain, heading_rate_cap=cfg.heading_rate_cap)
+        if cfg.omni_commands:
+            settings["omni_commands"] = True
         if cfg.lateral_hold:
             settings.update(lateral_hold=True, lateral_gain=cfg.lateral_gain, lateral_speed_cap=cfg.lateral_speed_cap)
         if args.task == "getup":
