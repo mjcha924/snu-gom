@@ -26,6 +26,7 @@ checkpoints/
 !policies/stepping-v5a/*.pt
 !policies/reference-weight-v7a/*.pt
 !policies/dynamic-walk-v1/*.pt
+!policies/robust-walk-v1/*.pt
 *.pth
 *.ckpt
 *.usd

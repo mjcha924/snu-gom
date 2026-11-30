@@ -39,6 +39,8 @@ def window_metrics(d, sel, dt):
         "torso_roll_rms_deg": round(rms(roll), 2), "torso_roll_p2p_deg": round(p2p(detrend(roll)), 2),
         "torso_pitch_rms_deg": round(rms(pitch), 2),
         "head_pitch_rms_deg": round(rms(head_pitch), 2), "head_yaw_rms_deg": round(rms(head_yaw), 2),
+        "head_roll_rms_deg": round(rms(roll + d["joint_pos"][sel, names.index("neck_roll_joint")]), 2)
+        if "neck_roll_joint" in names else round(rms(roll), 2),  # no neck roll joint: the head rolls with the torso
         "torso_yaw_rms_deg": round(rms(yaw), 2),
         "lateral_sway_rms_mm": round(float(np.sqrt(np.mean(detrend(pos[:, 1]) ** 2)) * 1000), 1),
         "base_height_rms_mm": round(float(np.std(pos[:, 2]) * 1000), 2),
