@@ -150,6 +150,10 @@ class GomEnvCfg(DirectRLEnvCfg):
     # 0 (stop) with stop_probability, else uniform in [0.04, speed]. None keeps one command per episode.
     command_resample_s = None
     stop_probability = 0.3
+    # action_filter: low-pass (exponential) filter on the policy's leg targets, 0 < alpha <= 1 (1 = off);
+    # action_rate_weight: penalty on action change per step (0.02 originally). Reduce joint chatter.
+    action_filter = None
+    action_rate_weight = 0.02
     actuator_model = "implicit"
     bam_parameters = None
     bam_voltage = None
@@ -332,6 +336,7 @@ class GomEnv(DirectRLEnv):
         ], device=self.device)
         self.heading_ref = torch.zeros(self.num_envs, device=self.device)
         self.command_timer = torch.zeros(self.num_envs, device=self.device)
+        self.filtered_targets = self.robot.data.default_joint_pos[:, self.leg_ids].clone()
 
     def _override_paw_mass(self, paw_mass):
         if not 0.005 <= paw_mass <= 0.2:
@@ -387,6 +392,9 @@ class GomEnv(DirectRLEnv):
         self.previous_actions.copy_(self.actions)
         baseline = self.reference_positions()
         desired = baseline + actions.clamp(-1, 1) * self.scales
+        if self.cfg.action_filter:
+            desired = self.cfg.action_filter * desired + (1 - self.cfg.action_filter) * self.filtered_targets
+            self.filtered_targets = desired.clone()
         limits = self.robot.data.soft_joint_pos_limits[:, self.leg_ids]
         desired = torch.clamp(desired, limits[..., 0], limits[..., 1])
         previous = self.targets[:, self.leg_ids]
@@ -567,7 +575,7 @@ class GomEnv(DirectRLEnv):
             "vertical": -2.0 * velocity[:, 2].square(),
             "angular": -0.03 * angular[:, :2].square().sum(dim=-1),
             "slip": -200.0 * slip,
-            "action_rate": -0.02 * (self.actions - self.previous_actions).square().sum(dim=-1),
+            "action_rate": -self.cfg.action_rate_weight * (self.actions - self.previous_actions).square().sum(dim=-1),
             "effort": -0.02 * self.robot.data.applied_torque.square().sum(dim=-1),
             # Observed joints only: the scripted arm swing is not the policy's to penalise (same as v1).
             "pose": -0.05 * (self.robot.data.joint_pos[:, self.obs_ids] - self.robot.data.default_joint_pos[:, self.obs_ids]).square().sum(dim=-1),
@@ -655,5 +663,6 @@ class GomEnv(DirectRLEnv):
                 self.commands[env_ids[standing], 0] = 0
         self.phase_offsets[env_ids] = 0
         self.heading_ref[env_ids] = 0
+        self.filtered_targets[env_ids] = positions[:, self.leg_ids]
         self.command_timer[env_ids] = 0
         self.episode_returns[env_ids] = 0
