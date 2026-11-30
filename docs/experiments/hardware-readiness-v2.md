@@ -96,6 +96,13 @@ disturbances (`--randomize`).
 | B | physical randomization | 3/3 with randomization on: 0.98–1.00 m, no falls |
 | C (`policies/robust-walk-v1`) | pushes, sensor noise, 20 ms delay | **5/5 with full randomization on: 0.98–1.07 m, no falls** |
 
+`scripts/play.py`, 20 trials × 20 s in the home scene with the 0.6 m × 6 mm rug, hardware motors,
+noise-free ([eval JSON](data/robust-walk-v1-eval-20x20s-home-carpet.json)): **20/20 survive**, 2.06 m mean
+(2.02–2.08) at a 0.1 m/s command, peak sole lift 18.6 mm, both feet down 14.5%, peak torque 0.97 N·m
+(near XC330 stall). It veers: +263 mm sideways (155–442) and +21.8° heading per 20 s, so a heading
+correction is needed (the policy does not observe absolute heading).
+20회 × 20초: 20/20 성공, 2.06 m, 다만 20초당 왼쪽 263 mm·방향 +21.8° 틀어짐(방향 보정 필요).
+
 Final policy, nominal: 0.101 m/s, torso roll 10° RMS but **head roll 1.9° RMS** (the stiff
 hardware-modelled neck roll motor cancels most of it), both feet down 19% of the time. Walk then stop:
 stands still with 2 mm drift and **leg joint speed 0.004 rad/s** (the chatter is gone).
