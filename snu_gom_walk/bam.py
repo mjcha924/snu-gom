@@ -55,7 +55,8 @@ def motor_torque(target, position, velocity, parameters, voltage, firmware_kp):
 
 
 def add_bam_arguments(parser):
-    parser.add_argument("--actuator-model", choices=["implicit", "bam-xl330-m1"], default="implicit")
+    parser.add_argument("--actuator-model", choices=["implicit", "bam-xl330-m1", "hardware"], default="implicit",
+                        help="hardware: BAM M1 for every XL330 + datasheet-estimated XC330 (defaults 5 V, P gain 400)")
     parser.add_argument("--bam-profile", type=Path)
     parser.add_argument("--bam-voltage", type=float)
     parser.add_argument("--bam-kp", type=float)
@@ -66,6 +67,10 @@ def bam_settings(args):
         if any(value is not None for value in [args.bam_profile, args.bam_voltage, args.bam_kp]):
             raise ValueError("BAM options require --actuator-model bam-xl330-m1")
         return {"actuator_model": "implicit", "bam_parameters": None, "bam_voltage": None, "bam_kp": None}
+    if args.actuator_model == "hardware":
+        args.bam_profile = args.bam_profile or Path(__file__).resolve().parents[1] / ".deps/bam/xl330-m1.json"
+        args.bam_voltage = 5.0 if args.bam_voltage is None else args.bam_voltage
+        args.bam_kp = 400.0 if args.bam_kp is None else args.bam_kp
     validate_operating_point(args.bam_voltage, args.bam_kp)
     if args.bam_profile is None:
         raise ValueError("Fetch a pinned profile and provide --bam-profile")

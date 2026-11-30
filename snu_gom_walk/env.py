@@ -105,7 +105,7 @@ def mesh_paw_urdf(rocker_radius=None, hip_pitch_shift=None, mesh_paws=True, neck
     return out
 
 
-def randomization_events():
+def randomization_events(hardware=False):
     """Isaac Lab event terms for sim-to-real randomization (ranges are planning guesses, not measurements)."""
     import isaaclab.envs.mdp as mdp
     from isaaclab.managers import EventTermCfg, SceneEntityCfg
@@ -125,13 +125,17 @@ def randomization_events():
             "asset_cfg": SceneEntityCfg("robot", body_names="base_.*"),
             "com_range": {"x": (-0.01, 0.01), "y": (-0.01, 0.01), "z": (-0.01, 0.01)},
         })
-        motor_gains = EventTermCfg(func=mdp.randomize_actuator_gains, mode="reset", params={
+        # Implicit PD: randomize gains and add joint friction/armature. Dynamixel models (hardware): gains are
+        # firmware-side (voltage sag is sampled in the actuator), so scale the modelled friction/armature instead.
+        motor_gains = None if hardware else EventTermCfg(func=mdp.randomize_actuator_gains, mode="reset", params={
             "asset_cfg": SceneEntityCfg("robot", joint_names=LEG_JOINTS), "stiffness_distribution_params": (0.8, 1.2),
             "damping_distribution_params": (0.7, 1.3), "operation": "scale",
         })
         joint_friction = EventTermCfg(func=mdp.randomize_joint_parameters, mode="startup", params={
-            "asset_cfg": SceneEntityCfg("robot", joint_names=LEG_JOINTS), "friction_distribution_params": (0.0, 0.01),
-            "armature_distribution_params": (1e-4, 1e-3), "operation": "abs",
+            "asset_cfg": SceneEntityCfg("robot", joint_names=LEG_JOINTS),
+            "friction_distribution_params": (0.8, 1.25) if hardware else (0.0, 0.01),
+            "armature_distribution_params": (0.8, 1.25) if hardware else (1e-4, 1e-3),
+            "operation": "scale" if hardware else "abs",
         })
         push = EventTermCfg(func=mdp.push_by_setting_velocity, mode="interval", interval_range_s=(3.0, 6.0), params={
             "velocity_range": {"x": (-0.15, 0.15), "y": (-0.15, 0.15)},
@@ -319,7 +323,16 @@ class GomEnv(DirectRLEnv):
                 raise ValueError("Unknown reference kind")
             if not reference["velocity_limits_passed"] or not geometry_valid:
                 raise ValueError("Reference fails joint-speed or foot-placement feasibility checks")
-        if cfg.actuator_model == "bam-xl330-m1":
+        hardware_limits = None
+        if cfg.actuator_model == "hardware":
+            from .bam_actuator import configure_hardware_actuators
+
+            joints = LEG_JOINTS + ["neck_yaw_joint", "neck_pitch_joint"] + (["neck_roll_joint"] if cfg.neck_roll else [])
+            sag = (0.9, 1.05) if cfg.randomize and (not cfg.evaluation or cfg.randomize_in_evaluation) else (1.0, 1.0)
+            hardware_limits = configure_hardware_actuators(
+                cfg, MODEL, joints + ARM_JOINTS, cfg.bam_parameters, cfg.bam_voltage, cfg.bam_kp, voltage_range=sag,
+            )
+        elif cfg.actuator_model == "bam-xl330-m1":
             from .bam_actuator import configure_bam_actuators
 
             configure_bam_actuators(cfg, MODEL)
@@ -329,7 +342,9 @@ class GomEnv(DirectRLEnv):
         else:
             raise ValueError("Unknown actuator model")
         self.leg_effort_limits = [MODEL["joints"][name]["effort"] for name in LEG_JOINTS]
-        if cfg.effort_overrides:
+        if hardware_limits:
+            self.leg_effort_limits = [hardware_limits[name][0] for name in LEG_JOINTS]
+        if cfg.effort_overrides and not hardware_limits:
             unknown = set(cfg.effort_overrides) - set(LEG_JOINTS)
             if unknown:
                 raise ValueError(f"Effort overrides only apply to leg joints: {sorted(unknown)}")
@@ -339,9 +354,9 @@ class GomEnv(DirectRLEnv):
             limits.update({name: float(value) for name, value in cfg.effort_overrides.items()})
             cfg.robot.actuators["legs"].effort_limit_sim = limits
             self.leg_effort_limits = [limits[name] for name in LEG_JOINTS]
-        if cfg.natural_arms and ARM_JOINTS:
+        if cfg.natural_arms and ARM_JOINTS and "arms" in cfg.robot.actuators:
             cfg.robot.actuators["arms"].velocity_limit_sim = {name: 6.0 for name in ARM_JOINTS}
-        if cfg.speed_overrides:
+        if cfg.speed_overrides and "legs" in cfg.robot.actuators:
             unknown = set(cfg.speed_overrides) - set(LEG_JOINTS)
             if unknown:
                 raise ValueError(f"Speed overrides only apply to leg joints: {sorted(unknown)}")
@@ -355,17 +370,19 @@ class GomEnv(DirectRLEnv):
             suffix = ("_meshpaw" if cfg.paw_collision == "mesh" else "") + (f"_rocker{cfg.rocker_radius * 1000:g}" if cfg.rocker_radius else "")
             suffix += f"_hip{cfg.hip_pitch_shift * 1000:+g}mm" if cfg.hip_pitch_shift else ""
             suffix += "_neckroll" if cfg.neck_roll else ""
-            if cfg.neck_roll:  # roll compensation at ~1.7 Hz needs more than the provisional 1 rad/s
+            if cfg.neck_roll and "neck" in cfg.robot.actuators:  # roll compensation needs more than 1 rad/s
                 cfg.robot.actuators["neck"].velocity_limit_sim = 6.0
             cfg.robot.spawn.usd_dir = str(Path(cfg.robot.spawn.usd_dir).with_name(Path(cfg.robot.spawn.usd_dir).name + suffix))
         elif cfg.paw_collision != "box":
             raise ValueError("paw_collision must be 'box' or 'mesh'")
         self.randomizing = cfg.randomize and (not cfg.evaluation or cfg.randomize_in_evaluation)
         if self.randomizing:
-            cfg.events = randomization_events()
+            cfg.events = randomization_events(hardware=hardware_limits is not None)
         super().__init__(cfg, render_mode, **kwargs)
         self.leg_effort_limits = torch.tensor(self.leg_effort_limits, device=self.device)
-        speeds = getattr(cfg.robot.actuators["legs"], "velocity_limit_sim", None)
+        speeds = getattr(cfg.robot.actuators.get("legs"), "velocity_limit_sim", None)
+        if hardware_limits:  # target rate limit for the policy: overrides, else 80% of no-load speed
+            speeds = dict(cfg.speed_overrides or {n: 0.8 * hardware_limits[n][1] for n in LEG_JOINTS})
         if not isinstance(speeds, dict):
             speeds = {name: MODEL["joints"][name]["velocity"] for name in LEG_JOINTS}
         self.leg_speed_limits = torch.tensor([speeds[name] for name in LEG_JOINTS], device=self.device)
