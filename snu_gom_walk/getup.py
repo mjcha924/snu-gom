@@ -42,6 +42,10 @@ class GomGetupEnv(GomEnv):
         self.act_speed_limits = torch.tensor(speeds, device=self.device)
         self.previous_height = torch.zeros(self.num_envs, device=self.device)
         self.pose_kind = torch.zeros(self.num_envs, dtype=torch.long, device=self.device)
+        # Reverse curriculum (cfg.getup_curriculum): start tilted by tilt_level x 90 deg, pivoted about the
+        # feet (a robot caught mid-fall); raise tilt_level by 0.05 whenever >50% of tilted starts end standing.
+        self.tilt_level = 0.15 if getattr(cfg, "getup_curriculum", False) else 1.0
+        self.start_tilt = torch.zeros(self.num_envs, device=self.device)
 
     def _pre_physics_step(self, actions):
         self.previous_actions.copy_(self.actions)
@@ -102,6 +106,7 @@ class GomGetupEnv(GomEnv):
         self.extras["log"] = {f"Reward/{name}": value.mean() for name, value in terms.items()}
         self.extras["log"]["Metrics/standing_fraction"] = standing.mean()
         self.extras["log"]["Metrics/base_height"] = height.mean()
+        self.extras["log"]["Metrics/tilt_level"] = torch.tensor(self.tilt_level, device=self.device)
         for k, kind in enumerate(POSES[:4]):
             mask = self.pose_kind == k
             if mask.any():
@@ -124,14 +129,20 @@ class GomGetupEnv(GomEnv):
         kind = torch.randint(0, len(POSES), (n,), device=self.device)
         if self.cfg.evaluation and getattr(self.cfg, "getup_pose", None) in POSES:
             kind[:] = POSES.index(self.cfg.getup_pose)
+        if getattr(self.cfg, "getup_curriculum", False) and not self.cfg.evaluation:
+            ended = (self.pose_kind[env_ids] < 4) & (self.episode_length_buf[env_ids] > 10)
+            if ended.sum() >= 32:
+                success = self.standing_mask()[env_ids][ended].float().mean()
+                if success > 0.5:
+                    self.tilt_level = min(1.0, self.tilt_level + 0.05)
         self.pose_kind[env_ids] = kind
-        half = math.pi / 2
+        half = math.pi / 2 * (self.tilt_level * (0.5 + 0.5 * torch.rand(n, device=self.device)))
         roll = torch.zeros(n, device=self.device)
         pitch = torch.zeros(n, device=self.device)
-        pitch = torch.where(kind == 0, torch.full_like(pitch, -half), pitch)  # on its back
-        pitch = torch.where(kind == 1, torch.full_like(pitch, half), pitch)  # face down
-        roll = torch.where(kind == 2, torch.full_like(roll, half), roll)
-        roll = torch.where(kind == 3, torch.full_like(roll, -half), roll)
+        pitch = torch.where(kind == 0, -half, pitch)  # on its back
+        pitch = torch.where(kind == 1, half, pitch)  # face down
+        roll = torch.where(kind == 2, half, roll)
+        roll = torch.where(kind == 3, -half, roll)
         yaw = (torch.rand(n, device=self.device) * 2 - 1) * math.pi
         lying = kind < 4
         rotation = quat_from_euler_xyz(roll, pitch, torch.zeros_like(yaw))
@@ -139,7 +150,16 @@ class GomGetupEnv(GomEnv):
         root = self.robot.data.default_root_state[env_ids].clone()
         root[:, 3:7] = quat_mul(heading, rotation)
         root[:, :3] += self.scene.env_origins[env_ids]
-        root[lying, 2] = self.scene.env_origins[env_ids][lying, 2] + 0.16  # dropped from ~16 cm, settles
+        if self.tilt_level < 1.0:
+            # Pivot about the feet: the base stays stance_height from the soles along the tilted body axis.
+            up = torch.stack([torch.sin(pitch), -torch.sin(roll) * torch.cos(pitch), torch.cos(roll) * torch.cos(pitch)], -1)
+            from isaaclab.utils.math import quat_apply
+            up = quat_apply(heading, up)
+            base = self.scene.env_origins[env_ids] + up * self.stance_height
+            base[:, 2] = base[:, 2].clamp_min(self.scene.env_origins[env_ids][:, 2] + 0.12)
+            root[lying, :3] = base[lying]
+        else:
+            root[lying, 2] = self.scene.env_origins[env_ids][lying, 2] + 0.16  # dropped from ~16 cm, settles
         self.robot.write_root_pose_to_sim(root[:, :7], env_ids)
         self.robot.write_root_velocity_to_sim(torch.zeros_like(root[:, 7:]), env_ids)
         positions = self.robot.data.default_joint_pos[env_ids].clone()

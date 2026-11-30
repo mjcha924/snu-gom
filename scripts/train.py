@@ -28,6 +28,7 @@ def main():
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--task", choices=["stand", "walk", "getup"], default="walk")
+    parser.add_argument("--getup-curriculum", action="store_true", help="getup: reverse curriculum from mid-fall tilts to lying")
     parser.add_argument("--getup-strong", action="store_true", help="getup: near-datasheet stall torques (XC330 0.8, XL330 0.45 N·m)")
     parser.add_argument("--num-envs", type=int, default=64)
     parser.add_argument("--iterations", type=int, default=20)
@@ -219,7 +220,7 @@ def main():
         if cfg.natural_arms:
             settings["natural_arms"] = True
         if args.task == "getup":
-            settings.update(getup_strong=args.getup_strong, episode_length_s=6.0)
+            settings.update(getup_strong=args.getup_strong, getup_curriculum=args.getup_curriculum, episode_length_s=6.0)
         if cfg.randomize:
             settings["randomize"] = True
             settings["randomize_disturbances"] = cfg.randomize_disturbances
@@ -280,6 +281,7 @@ def main():
             from snu_gom_walk.getup import GomGetupEnv
 
             cfg.getup_strong = args.getup_strong
+            cfg.getup_curriculum = args.getup_curriculum
             cfg.episode_length_s = 6.0
             env = GomGetupEnv(cfg)
         else:
