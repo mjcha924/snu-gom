@@ -43,7 +43,7 @@ class GomGetupEnv(GomEnv):
         self.previous_height = torch.zeros(self.num_envs, device=self.device)
         self.pose_kind = torch.zeros(self.num_envs, dtype=torch.long, device=self.device)
         # Reverse curriculum (cfg.getup_curriculum): start tilted by tilt_level x 90 deg, pivoted about the
-        # feet (a robot caught mid-fall); raise tilt_level by 0.05 whenever >50% of tilted starts end standing.
+        # feet (a robot caught mid-fall); raise tilt_level by 0.05 whenever more than cfg.getup_advance (default 50%) of tilted starts end standing.
         self.tilt_level = 0.15 if getattr(cfg, "getup_curriculum", False) else 1.0
         self.start_tilt = torch.zeros(self.num_envs, device=self.device)
 
@@ -133,7 +133,7 @@ class GomGetupEnv(GomEnv):
             ended = (self.pose_kind[env_ids] < 4) & (self.episode_length_buf[env_ids] > 10)
             if ended.sum() >= 32:
                 success = self.standing_mask()[env_ids][ended].float().mean()
-                if success > 0.5:
+                if success > getattr(self.cfg, "getup_advance", 0.5):
                     self.tilt_level = min(1.0, self.tilt_level + 0.05)
         self.pose_kind[env_ids] = kind
         half = math.pi / 2 * (self.tilt_level * (0.5 + 0.5 * torch.rand(n, device=self.device)))
