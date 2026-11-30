@@ -111,10 +111,12 @@ front of the rug because the step-up disturbs its heading. Not adopted.
 | heading hold, gain 1.5, cap 0.4 rad/s | 0.12 m (stops before the rug) | +0.2° | +21 mm |
 | heading hold, gain 0.5, cap 0.15 rad/s | 1.53 m | +0.9° | −261 mm (crabs) |
 | + lateral hold (0.5 × offset, cap 0.03 m/s) | 0.11 m (stops before the rug) | +9.3° | −4 mm |
+| omnidirectional commands (`--omni-commands`), no hold (5 × 20 s) | 0.11 m (stops before the rug) | +5.0° | −100 mm |
+| omnidirectional + heading and lateral hold (5 × 20 s) | 0.49 m | +10.8° | −10 mm |
 
-Corrections added outside a policy trained only for straight walking make the step-up costly, so it
-learns to stop before the rug. Next: train with random sideways and turning commands from the start
-(omnidirectional, command-conditioned walking) so heading and lateral corrections are routine.
+Every fine-tune that changed the commands (outer-loop holds or random steering commands) lost the
+carpet step-up, which was learned late in the curriculum. Next: rerun the whole curriculum with
+steering commands from the first stage (2 mm carpet), so steering and stepping up are learned together.
 직진만 학습한 정책에 방향·옆 보정을 나중에 더하면 카펫 앞에서 멈춥니다. 처음부터 무작위 옆·회전 명령으로 학습해야 합니다.
 20회 × 20초: 20/20 성공, 2.06 m, 다만 20초당 왼쪽 263 mm·방향 +21.8° 틀어짐(방향 보정 필요).
 
