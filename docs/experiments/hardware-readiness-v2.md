@@ -103,8 +103,19 @@ noise-free ([eval JSON](data/robust-walk-v1-eval-20x20s-home-carpet.json)): **20
 correction is needed (the policy does not observe absolute heading).
 A first attempt (`--heading-hold`: yaw-rate command = 1.5 × heading error, fine-tuned 600 updates) fixes
 the heading (+0.2°, 21 mm sideways per 20 s) but regresses walking: 0.12 m in 20 s, the robot stops in
-front of the rug because the step-up disturbs its heading. Not adopted; next try a gentler gain or heading
-hold throughout the curriculum. 방향 유지 미세조정은 방향은 고쳤지만 카펫 앞에서 멈춰 채택하지 않았습니다.
+front of the rug because the step-up disturbs its heading. Not adopted.
+
+| Drift correction (fine-tune from robust-walk-v1, 20 × 20 s) | Forward | Heading | Sideways |
+| --- | --- | --- | --- |
+| none (`robust-walk-v1`) | 2.06 m | +21.8° | +263 mm |
+| heading hold, gain 1.5, cap 0.4 rad/s | 0.12 m (stops before the rug) | +0.2° | +21 mm |
+| heading hold, gain 0.5, cap 0.15 rad/s | 1.53 m | +0.9° | −261 mm (crabs) |
+| + lateral hold (0.5 × offset, cap 0.03 m/s) | 0.11 m (stops before the rug) | +9.3° | −4 mm |
+
+Corrections added outside a policy trained only for straight walking make the step-up costly, so it
+learns to stop before the rug. Next: train with random sideways and turning commands from the start
+(omnidirectional, command-conditioned walking) so heading and lateral corrections are routine.
+직진만 학습한 정책에 방향·옆 보정을 나중에 더하면 카펫 앞에서 멈춥니다. 처음부터 무작위 옆·회전 명령으로 학습해야 합니다.
 20회 × 20초: 20/20 성공, 2.06 m, 다만 20초당 왼쪽 263 mm·방향 +21.8° 틀어짐(방향 보정 필요).
 
 Final policy, nominal: 0.101 m/s, torso roll 10° RMS but **head roll 1.9° RMS** (the stiff
