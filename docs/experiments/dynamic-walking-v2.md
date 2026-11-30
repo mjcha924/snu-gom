@@ -114,22 +114,56 @@ exploration collapsed to 0.08 by update 208, stopped). The current paws do not n
 실제 발바닥은 약 200회 업데이트에서 걷기 시작했고, 50 mm 로커 발바닥은 한쪽으로 기울기만 하고
 반대 발을 들지 못했습니다(공중 시간 0, 208회에 탐색 0.08로 수렴, 중단). 현재 발 형상으로 충분합니다.
 
+## Follow-ups: calmer gait, walk/stop, short hip link / 후속: 안정된 보행·정지·짧은 엉덩이 링크
+
+Fine-tunes from `dynamic-walk-v1` (commits `f9764d5`, `495c5c1`). Metrics are from 10 s noise-free
+replays at 0.1 m/s (`tools/gait_metrics.py`); "stopped" is 1–6 s after the command drops to 0 at 6 s.
+`dynamic-walk-v1`에서 이어 학습했습니다. 0.1 m/s 노이즈 없는 10초 재생 기준이며, 6초에 정지 명령 후 1–6초 구간을 정지로 측정했습니다.
+
+| Policy / 정책 | Speed | Torso roll RMS (p2p) | Sideways sway | Both feet down | Leg joint speed, stopped |
+| --- | --- | --- | --- | --- | --- |
+| `dynamic-walk-v1` | 0.105 m/s | 7.1° (20.9°) | 1.6 mm | 2% | — (never stops) |
+| + natural rewards, head stabilization, walk/stop | 0.100 m/s | 7.7° (23.8°) | 4.5 mm | 10% | 1.02 rad/s |
+| + action filter (α 0.5), 1.2 cm lift | 0.102 m/s | 7.5° (21.8°) | 1.9 mm | 11% | 0.56 rad/s |
+| + action-rate weight 1.0 (latest) | 0.104 m/s | 7.4° (22.3°) | 10.1 mm | 5% | 0.45 rad/s |
+| v1 short hip link (`--hip-pitch-shift -0.006`), same paws | 0.100 m/s | 7.2° (20.7°) | 3.9 mm | 2% | — |
+
+- **Walk then stop works**: after the stop the robot plants both feet and stands still (no measurable
+  drift, roll < 0.1°). [Front](media/dynamic-walking-v2/walk-then-stop-front.mp4) ·
+  [side](media/dynamic-walking-v2/walk-then-stop-side.mp4).
+- **The side-to-side motion is torso roll** (~±10° per step); the body barely translates. Every variant
+  rolls 7.1–7.7° RMS: without ankle roll, rocking is how a foot gets lifted, so roll penalties fight
+  stepping. Pitch and heading wobble are already < 0.5°; there is no neck roll joint, so head
+  stabilization cannot level the head.
+- **Leg chatter**: the policy flipped knee targets every 50 Hz step at the 4.5 rad/s rate limit
+  (dominant 25 Hz). Filtering plus a 10× action-rate penalty cut standing leg-joint speed from
+  1.02 to 0.45 rad/s RMS; the left knee still dithers ~5°.
+- **Short hip link**: 20/20 trials, 1.99 m in 20 s, +153 mm drift, +7° heading, 10.6 mm lift; it
+  learned faster early but the final gait and roll match v2. No gait reason to return to it.
+
+- **걷기 후 정지 성공**: 정지 후 양발을 딛고 멈춰 섭니다(이동 측정 불가 수준, 롤 0.1° 미만).
+- **좌우 흔들림은 몸통 롤**(걸음당 약 ±10°)이며 몸통 이동은 거의 없습니다. 모든 변형이 7.1–7.7° RMS로
+  같습니다. 발목 롤이 없으면 몸을 흔들어야 발을 들 수 있어 롤 감소 보상이 걸음과 충돌합니다. 피치·방향
+  흔들림은 0.5° 미만이며 목 롤 관절이 없어 머리를 수평으로 유지할 수 없습니다.
+- **다리 떨림**: 정책이 50 Hz마다 무릎 목표를 최대 속도로 뒤집었습니다(25 Hz). 필터와 10배 동작 변화
+  벌점으로 정지 시 다리 관절 속도가 1.02 → 0.45 rad/s RMS로 줄었고 왼쪽 무릎은 아직 약 5° 흔들립니다.
+- **짧은 엉덩이 링크**: 20/20 성공, 20초 1.99 m, 최종 보행과 롤은 v2와 같습니다. 되돌릴 보행상 이유가 없습니다.
+
 ## Failures and next changes / 실패 사례와 다음 변경
 
-- The gait is quick and short (98% single support); it can look like scurrying. A follow-up
-  run adds level-torso and low-sway rewards, head stabilization (neck pitch/yaw; there is no
-  neck roll) and walk/stop commands (`--natural-rewards --head-stabilization --command-resample`).
+- Rocking (~7.5° roll RMS) is intrinsic without ankle roll: accept it as character, or add a neck
+  roll motor so the head stays level (testable in simulation first).
+- Remaining chatter (left knee) needs a stand-still joint-speed penalty or stronger smoothing.
 - Sideways drift (≈ 0.24 m per 20 s, always to the right) and heading drift need a heading/lateral correction.
 - Before hardware: BAM actuator models, push and friction randomization, motor temperature and
   current limits, and a check that 6 / 4.5 rad/s under load is realistic for XL330 / XC330.
-- A sim-only `--hip-pitch-shift -0.006` run compares the v1 short hip roll link with the same paws.
 
-- 걸음이 빠르고 짧아(한 발 지지 98%) 종종걸음처럼 보일 수 있습니다. 후속 학습에 몸통 수평·흔들림
-  감소 보상, 머리 안정화(목 피치·요; 목 롤 없음), 걷기/정지 명령을 추가했습니다.
+- 발목 롤이 없으면 흔들림(롤 약 7.5° RMS)은 본질적입니다. 캐릭터로 받아들이거나 머리를 수평으로 유지할 목 롤
+  모터를 추가할 수 있습니다(먼저 시뮬레이션으로 확인 가능).
+- 남은 떨림(왼쪽 무릎)은 정지 시 관절 속도 벌점이나 더 강한 평활화가 필요합니다.
 - 20초당 약 0.24 m의 오른쪽 이동과 방향 틀어짐 보정이 필요합니다.
 - 실물 전: BAM 액추에이터 모델, 외란·마찰 무작위화, 모터 온도·전류 한계, 부하 시 6 / 4.5 rad/s가
   XL330 / XC330에 현실적인지 확인이 필요합니다.
-- `--hip-pitch-shift -0.006`(시뮬레이션 전용)으로 같은 발에서 v1의 짧은 엉덩이 롤 링크를 비교합니다.
 
 Record successful simulator execution separately from successful standing/walking.
 시뮬레이션 실행 성공과 기립/보행 성공을 별개로 기록합니다.

@@ -42,8 +42,10 @@ with flat soles and no ankle roll the legs cannot move the body sideways over th
 standing foot (a Placo ZMP walk plans 89 mm of sway; the legs achieve 0.4 mm). The
 working recipe walks dynamically with near-datasheet joint speeds, falls allowed
 during training and rewards for real steps. **Simulation only**: joint speed limits
-are raised and nothing has run on hardware. Next: a calmer gait, walk-then-stop and
-head stabilization.
+are raised and nothing has run on hardware. Follow-ups: walk-then-stop works
+([clip](docs/experiments/media/dynamic-walking-v2/walk-then-stop-front.mp4)); the
+side-to-side rocking (~7.5° torso roll) is intrinsic without ankle roll; leg chatter is
+reduced by action smoothing; the v1 short hip link walks the same.
 
 The notes below describe the earlier, slow-gait approach.
 

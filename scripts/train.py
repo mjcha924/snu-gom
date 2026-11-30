@@ -64,6 +64,7 @@ def main():
     parser.add_argument("--command-resample", type=float, help="seconds between new forward commands during training (includes stops)")
     parser.add_argument("--stop-probability", type=float, default=0.3)
     parser.add_argument("--smooth-actions", action="store_true", help="low-pass leg targets (alpha 0.5) and 5x action-rate penalty")
+    parser.add_argument("--action-rate-weight", type=float, help="override the action-rate penalty weight (default 0.02; 0.1 with --smooth-actions)")
     parser.add_argument("--init-from", type=Path, help="start a NEW experiment from another run's actor/critic weights")
     parser.add_argument("--record-training-steps", type=int, default=0,
                         help="save every robot's pose for this many control steps at the start and end of training (for videos)")
@@ -151,6 +152,8 @@ def main():
         cfg.stop_probability = args.stop_probability
         if args.smooth_actions:
             cfg.action_filter, cfg.action_rate_weight = 0.5, 0.1
+        if args.action_rate_weight is not None:
+            cfg.action_rate_weight = args.action_rate_weight
         if args.xc330_effort is not None:
             # Joints whose motor_model is XC330-M288-T in the robot's joint_parameters.csv.
             cfg.effort_overrides = {name: args.xc330_effort for name in XC330_JOINTS}
@@ -205,7 +208,7 @@ def main():
             settings["natural_rewards"] = True
         if cfg.head_stabilization:
             settings["head_stabilization"] = True
-        if cfg.action_filter:
+        if cfg.action_filter or cfg.action_rate_weight != 0.02:
             settings.update(action_filter=cfg.action_filter, action_rate_weight=cfg.action_rate_weight)
         if cfg.command_resample_s:
             settings.update(command_resample_s=cfg.command_resample_s, stop_probability=cfg.stop_probability)
