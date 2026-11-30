@@ -66,6 +66,7 @@ def main():
     parser.add_argument("--stop-probability", type=float, default=0.3)
     parser.add_argument("--natural-arms", action="store_true", help="sinusoidal speed-scaled shoulder swing, 6 rad/s shoulder limit")
     parser.add_argument("--carpet", action="store_true", help="home scene: real 6 mm rug collider with carpet friction (1.0/0.9) and soft pile")
+    parser.add_argument("--carpet-length", type=float, default=1.8, help="rug length (m), starting 0.15 m ahead of the robot")
     parser.add_argument("--randomize", action="store_true", help="domain randomization (friction, torso mass/CoM, gains, joints, pushes, noise, delay)")
     parser.add_argument("--neck-roll", action="store_true", help="sim-only neck roll motor (with --head-stabilization it levels the head)")
     parser.add_argument("--smooth-actions", action="store_true", help="low-pass leg targets (alpha 0.5) and 5x action-rate penalty")
@@ -152,7 +153,8 @@ def main():
         cfg.randomize = args.randomize
         if args.carpet:
             cfg.carpet = {"thickness": 0.006, "static_friction": 1.0, "dynamic_friction": 0.9,
-                          "compliant_stiffness": 1.0e4, "compliant_damping": 150.0}
+                          "compliant_stiffness": 1.0e4, "compliant_damping": 150.0,
+                          "start": 0.15, "length": args.carpet_length}
         if args.datasheet_speed:
             cfg.speed_overrides = {name: (4.5 if name in XC330_JOINTS else 6.0) for name in LEG_JOINTS}
         cfg.relaxed_termination = args.relaxed_termination
