@@ -67,6 +67,7 @@ def main():
     parser.add_argument("--natural-arms", action="store_true", help="sinusoidal speed-scaled shoulder swing, 6 rad/s shoulder limit")
     parser.add_argument("--carpet", action="store_true", help="home scene: real 6 mm rug collider with carpet friction (1.0/0.9) and soft pile")
     parser.add_argument("--carpet-length", type=float, default=1.8, help="rug length (m), starting 0.15 m ahead of the robot")
+    parser.add_argument("--randomize-physics-only", action="store_true", help="with --randomize: no pushes, sensor noise or action delay")
     parser.add_argument("--randomize", action="store_true", help="domain randomization (friction, torso mass/CoM, gains, joints, pushes, noise, delay)")
     parser.add_argument("--neck-roll", action="store_true", help="sim-only neck roll motor (with --head-stabilization it levels the head)")
     parser.add_argument("--smooth-actions", action="store_true", help="low-pass leg targets (alpha 0.5) and 5x action-rate penalty")
@@ -151,6 +152,7 @@ def main():
         cfg.neck_roll = args.neck_roll
         cfg.natural_arms = args.natural_arms
         cfg.randomize = args.randomize
+        cfg.randomize_disturbances = not args.randomize_physics_only
         if args.carpet:
             cfg.carpet = {"thickness": 0.006, "static_friction": 1.0, "dynamic_friction": 0.9,
                           "compliant_stiffness": 1.0e4, "compliant_damping": 150.0,
@@ -219,6 +221,7 @@ def main():
             settings.update(getup_strong=args.getup_strong, episode_length_s=6.0)
         if cfg.randomize:
             settings["randomize"] = True
+            settings["randomize_disturbances"] = cfg.randomize_disturbances
         if cfg.carpet:
             settings["carpet"] = cfg.carpet
         if cfg.speed_overrides:

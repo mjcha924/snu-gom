@@ -105,7 +105,7 @@ def mesh_paw_urdf(rocker_radius=None, hip_pitch_shift=None, mesh_paws=True, neck
     return out
 
 
-def randomization_events(hardware=False):
+def randomization_events(hardware=False, pushes=True):
     """Isaac Lab event terms for sim-to-real randomization (ranges are planning guesses, not measurements)."""
     import isaaclab.envs.mdp as mdp
     from isaaclab.managers import EventTermCfg, SceneEntityCfg
@@ -137,7 +137,7 @@ def randomization_events(hardware=False):
             "armature_distribution_params": (0.8, 1.25) if hardware else (1e-4, 1e-3),
             "operation": "scale" if hardware else "abs",
         })
-        push = EventTermCfg(func=mdp.push_by_setting_velocity, mode="interval", interval_range_s=(3.0, 6.0), params={
+        push = None if not pushes else EventTermCfg(func=mdp.push_by_setting_velocity, mode="interval", interval_range_s=(3.0, 6.0), params={
             "velocity_range": {"x": (-0.15, 0.15), "y": (-0.15, 0.15)},
         })
 
@@ -215,6 +215,9 @@ class GomEnvCfg(DirectRLEnvCfg):
     # randomize_in_evaluation.
     randomize = False
     randomize_in_evaluation = False
+    # randomize_disturbances: with randomize, also push the robot and add sensor noise and action delay.
+    # False keeps only the physical-parameter randomization (friction, masses, CoM, joints, voltage).
+    randomize_disturbances = True
     # speed_overrides: {joint_name: rad/s} replacing the provisional 1 rad/s leg speed limit (sim only).
     speed_overrides = None
     # relaxed_termination: end episodes only when a non-foot body touches something, the base drops below
@@ -377,7 +380,7 @@ class GomEnv(DirectRLEnv):
             raise ValueError("paw_collision must be 'box' or 'mesh'")
         self.randomizing = cfg.randomize and (not cfg.evaluation or cfg.randomize_in_evaluation)
         if self.randomizing:
-            cfg.events = randomization_events(hardware=hardware_limits is not None)
+            cfg.events = randomization_events(hardware=hardware_limits is not None, pushes=cfg.randomize_disturbances)
         super().__init__(cfg, render_mode, **kwargs)
         self.leg_effort_limits = torch.tensor(self.leg_effort_limits, device=self.device)
         speeds = getattr(cfg.robot.actuators.get("legs"), "velocity_limit_sim", None)
@@ -500,7 +503,7 @@ class GomEnv(DirectRLEnv):
         light.func("/World/Light", light)
 
     def _pre_physics_step(self, actions):
-        if self.randomizing:  # one-step (20 ms) action delay for a random subset of robots
+        if self.randomizing and self.cfg.randomize_disturbances:  # one-step (20 ms) action delay, random subset
             delayed = torch.where(self.delay_mask[:, None], self.last_raw_actions, actions)
             self.last_raw_actions = actions.clone()
             actions = delayed
@@ -622,7 +625,7 @@ class GomEnv(DirectRLEnv):
             clock,
         ], dim=-1)
         clean = policy
-        if self.randomizing:
+        if self.randomizing and self.cfg.randomize_disturbances:
             # ang vel (3), gravity (3), commands (3), joint pos (12), joint vel (12), actions (10), clock (2)
             scale = torch.tensor([0.05] * 3 + [0.03] * 3 + [0.0] * 3 + [0.01] * 12 + [0.15] * 12 + [0.0] * 12,
                                  device=self.device)
