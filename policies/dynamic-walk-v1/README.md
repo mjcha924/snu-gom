@@ -26,8 +26,10 @@ python -u scripts/train.py --task walk --speed 0.1 --gait-period 0.6 --foot-clea
 - `--step-rewards`: air time per touchdown (> 80 ms) and single support while moving;
   0.1 m/s velocity-tracking tolerance (was 0.025 m/s, which gave a standing robot no gradient).
 
-10 s replay at 0.1 m/s command, exploration off: 1.05 m forward, 35 alternating
-touchdowns (17 L / 18 R), one foot down 98% of the time, 97 mm sideways drift.
+Evaluation (20 trials × 20 s, flat, noise-free): 20/20 survive, 2.08 m mean in 20 s
+(0.104 m/s at a 0.1 m/s command), peak sole lift 16.8 mm, both feet down 1.7% of the
+time, −243 mm sideways drift per 20 s (always right), heading −3.5°. 10 s replay:
+35 alternating touchdowns (17 L / 18 R).
 
 ```bash
 "$SNU_GOM_PYTHON" scripts/play.py --checkpoint policies/dynamic-walk-v1/model.pt --seconds 20 --episodes 20 --headless
