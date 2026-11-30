@@ -14,6 +14,7 @@ from .env import GomEnv
 from .model import ARM_JOINTS, LEG_JOINTS
 
 POSES = ("back", "front", "left_side", "right_side", "standing")
+LYING_HEIGHT = 0.11  # base height when lying on the back/front (measured, thick torso + head)
 
 
 class GomGetupEnv(GomEnv):
@@ -83,8 +84,10 @@ class GomGetupEnv(GomEnv):
         pose_error = (data.joint_pos[:, self.act_ids] - data.default_joint_pos[:, self.act_ids]).square().mean(dim=-1)
         load = data.applied_torque[:, self.leg_ids].abs() / self.leg_effort_limits
         terms = {
-            "upright": 2.0 * (upright + 1) / 2,
-            "height": 3.0 * (height / self.stance_height).clamp(0, 1.1),
+            # Lying on its thick torso already puts the base at ~0.11 m (2/3 of stance height) and cos(tilt) at 0,
+            # so measure both from the lying baseline: lying earns nothing, standing earns everything.
+            "upright": 2.0 * upright.clamp(0, 1).square(),
+            "height": 3.0 * ((height - LYING_HEIGHT) / (self.stance_height - LYING_HEIGHT)).clamp(0, 1.1),
             "rise": 2.0 * ((height - self.previous_height) / self.step_dt).clamp(-0.5, 0.5),
             "stand_pose": 3.0 * torch.exp(-pose_error / 0.02) * standing,
             "feet_down": 1.0 * (contacts.sum(dim=-1) == 2).float() * standing,
