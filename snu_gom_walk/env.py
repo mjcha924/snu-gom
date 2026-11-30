@@ -23,7 +23,7 @@ from .stepping import TouchdownTracker, reference_tracking_reward, supported_lif
 MODEL = audit_model()
 
 
-def mesh_paw_urdf(rocker_radius=None, hip_pitch_shift=None, mesh_paws=True):
+def mesh_paw_urdf(rocker_radius=None, hip_pitch_shift=None, mesh_paws=True, neck_roll=False):
     """Write a sim-only URDF copy whose foot sole boxes are replaced by a convex hull of the paw underside."""
     import xml.etree.ElementTree as ET
 
@@ -50,6 +50,35 @@ def mesh_paw_urdf(rocker_radius=None, hip_pitch_shift=None, mesh_paws=True):
                 xyz = np.array([float(v) for v in origin.get("xyz").split()]) + local
                 origin.set("xyz", " ".join(f"{v:.9g}" for v in xyz))
         hip_tag = f"_hip{hip_pitch_shift * 1000:+g}mm"
+    neck_tag = ""
+    if neck_roll:
+        import numpy as np
+
+        from .paw_hull import _world_rotations
+
+        root = tree.getroot()
+        head_rotation = _world_rotations(root)["head_link"]
+        axis = head_rotation.T @ np.array([1.0, 0.0, 0.0])  # robot forward axis in the head frame
+        # The head is no longer adjacent to neck_yaw_link, so their overlapping boxes would collide
+        # (PhysX only filters parent/child pairs). Drop the small neck yaw box, enclosed between torso and head.
+        neck_yaw = next(l for l in root.findall("link") if l.get("name") == "neck_yaw_link")
+        for collision in neck_yaw.findall("collision"):
+            neck_yaw.remove(collision)
+        pitch = next(j for j in root.findall("joint") if j.get("name") == "neck_pitch_joint")
+        pitch.find("child").set("link", "neck_roll_link")
+        link = ET.SubElement(root, "link", {"name": "neck_roll_link"})
+        inertial = ET.SubElement(link, "inertial")
+        ET.SubElement(inertial, "origin", {"xyz": "0 0 0", "rpy": "0 0 0"})
+        ET.SubElement(inertial, "mass", {"value": "0.018"})  # one XL330-M288-T
+        ET.SubElement(inertial, "inertia", {"ixx": "2.7e-6", "ixy": "0", "ixz": "0", "iyy": "1.6e-6", "iyz": "0", "izz": "2.3e-6"})
+        joint = ET.SubElement(root, "joint", {"name": "neck_roll_joint", "type": "revolute"})
+        ET.SubElement(joint, "parent", {"link": "neck_roll_link"})
+        ET.SubElement(joint, "child", {"link": "head_link"})
+        ET.SubElement(joint, "origin", {"xyz": "0 0 0", "rpy": "0 0 0"})
+        ET.SubElement(joint, "axis", {"xyz": " ".join(f"{v:.9g}" for v in axis)})
+        ET.SubElement(joint, "limit", {"lower": "-0.5", "upper": "0.5", "effort": "0.15", "velocity": "6.0"})
+        ET.SubElement(joint, "dynamics", {"damping": "0.01", "friction": "0"})
+        neck_tag = "_neckroll"
     if not mesh_paws:
         replaced = 2
     hulls = paw_hull_files(URDF, FOOT_LINKS, out_dir / f"paw_hulls{tag}", rocker_radius=rocker_radius) if mesh_paws else {}
@@ -69,7 +98,7 @@ def mesh_paw_urdf(rocker_radius=None, hip_pitch_shift=None, mesh_paws=True):
         mesh.set("filename", str((URDF.parent / mesh.get("filename")).resolve()))
     if replaced != 2:
         raise ValueError("Expected one paw shell sole collision per foot")
-    out = out_dir / (URDF.stem + ("_meshpaw" if mesh_paws else "") + tag + hip_tag + ".urdf")
+    out = out_dir / (URDF.stem + ("_meshpaw" if mesh_paws else "") + tag + hip_tag + neck_tag + ".urdf")
     text = ET.tostring(tree.getroot(), encoding="unicode")
     if not out.exists() or out.read_text() != text:
         out.write_text(text)
@@ -133,6 +162,12 @@ class GomEnvCfg(DirectRLEnvCfg):
     # hip_pitch_shift (m): move each hip pitch joint (and everything below it) sideways in a generated URDF
     # copy; + outward, - inward. -0.006 reproduces the v1 (short green hip roll link) spacing on v2.
     hip_pitch_shift = None
+    # neck_roll: sim-only extra XL330 (18 g) between the neck pitch joint and the head, turning about the
+    # forward axis; with head_stabilization it counters torso roll. Not observed by the policy.
+    neck_roll = False
+    # natural_arms: sinusoidal shoulder swing at the gait frequency (each arm opposite its same-side leg),
+    # scaled by commanded speed (full at 0.1 m/s), eased in/out over ~0.2 s, shoulder speed limit 6 rad/s.
+    natural_arms = False
     # speed_overrides: {joint_name: rad/s} replacing the provisional 1 rad/s leg speed limit (sim only).
     speed_overrides = None
     # relaxed_termination: end episodes only when a non-foot body touches something, the base drops below
@@ -204,6 +239,7 @@ class GomEnvCfg(DirectRLEnvCfg):
                 effort_limit_sim=0.15, velocity_limit_sim=1.0,
             ),
             # v2 shoulders: scripted swing targets (arm_swing_amplitude), not policy actions.
+            # natural_arms raises their sim speed limit to 6 rad/s in GomEnv.__init__.
             **({"arms": ImplicitActuatorCfg(
                 joint_names_expr=ARM_JOINTS, stiffness=1.0, damping=0.04,
                 effort_limit_sim={name: MODEL["joints"][name]["effort"] for name in ARM_JOINTS},
@@ -260,6 +296,8 @@ class GomEnv(DirectRLEnv):
             limits.update({name: float(value) for name, value in cfg.effort_overrides.items()})
             cfg.robot.actuators["legs"].effort_limit_sim = limits
             self.leg_effort_limits = [limits[name] for name in LEG_JOINTS]
+        if cfg.natural_arms and ARM_JOINTS:
+            cfg.robot.actuators["arms"].velocity_limit_sim = {name: 6.0 for name in ARM_JOINTS}
         if cfg.speed_overrides:
             unknown = set(cfg.speed_overrides) - set(LEG_JOINTS)
             if unknown:
@@ -269,10 +307,13 @@ class GomEnv(DirectRLEnv):
             cfg.robot.actuators["legs"].velocity_limit_sim = speeds
         if cfg.rocker_radius and cfg.paw_collision != "mesh":
             raise ValueError("rocker_radius requires paw_collision='mesh'")
-        if cfg.paw_collision == "mesh" or cfg.hip_pitch_shift:
-            cfg.robot.spawn.asset_path = str(mesh_paw_urdf(cfg.rocker_radius, cfg.hip_pitch_shift, cfg.paw_collision == "mesh"))
+        if cfg.paw_collision == "mesh" or cfg.hip_pitch_shift or cfg.neck_roll:
+            cfg.robot.spawn.asset_path = str(mesh_paw_urdf(cfg.rocker_radius, cfg.hip_pitch_shift, cfg.paw_collision == "mesh", cfg.neck_roll))
             suffix = ("_meshpaw" if cfg.paw_collision == "mesh" else "") + (f"_rocker{cfg.rocker_radius * 1000:g}" if cfg.rocker_radius else "")
             suffix += f"_hip{cfg.hip_pitch_shift * 1000:+g}mm" if cfg.hip_pitch_shift else ""
+            suffix += "_neckroll" if cfg.neck_roll else ""
+            if cfg.neck_roll:  # roll compensation at ~1.7 Hz needs more than the provisional 1 rad/s
+                cfg.robot.actuators["neck"].velocity_limit_sim = 6.0
             cfg.robot.spawn.usd_dir = str(Path(cfg.robot.spawn.usd_dir).with_name(Path(cfg.robot.spawn.usd_dir).name + suffix))
         elif cfg.paw_collision != "box":
             raise ValueError("paw_collision must be 'box' or 'mesh'")
@@ -295,7 +336,10 @@ class GomEnv(DirectRLEnv):
         assert names == ARM_JOINTS
         self.arm_signs = arm_forward_signs()
         self.arm_amplitude = 0.0
-        if ARM_JOINTS and cfg.arm_swing_amplitude > 0:
+        if ARM_JOINTS and cfg.arm_swing_amplitude > 0 and cfg.natural_arms:
+            # sine swing: peak rate = amplitude x 2 pi / period; keep under 90% of 6 rad/s
+            self.arm_amplitude = min(cfg.arm_swing_amplitude, 0.9 * 6.0 * cfg.gait_period / (2 * math.pi))
+        elif ARM_JOINTS and cfg.arm_swing_amplitude > 0:
             self.arm_amplitude = effective_amplitude(
                 cfg.arm_swing_amplitude, cfg.gait_period, min(MODEL["joints"][name]["velocity"] for name in ARM_JOINTS),
             )
@@ -326,17 +370,19 @@ class GomEnv(DirectRLEnv):
         self.last_metrics = {}
         self.last_terminal = {}
         self.touchdowns = TouchdownTracker(self.num_envs, self.step_dt, self.device)
-        self.neck_ids, names = self.robot.find_joints(["neck_yaw_joint", "neck_pitch_joint"], preserve_order=True)
+        neck_names = ["neck_yaw_joint", "neck_pitch_joint"] + (["neck_roll_joint"] if cfg.neck_roll else [])
+        self.neck_ids, names = self.robot.find_joints(neck_names, preserve_order=True)
         self.neck_signs = torch.tensor([
             -1.0 if MODEL["joints"]["neck_yaw_joint"]["axis_at_neutral"][2] < 0 else 1.0,
             1.0 if MODEL["joints"]["neck_pitch_joint"]["axis_at_neutral"][1] > 0 else -1.0,
-        ], device=self.device)
+        ] + ([1.0] if cfg.neck_roll else []), device=self.device)  # neck roll axis = robot forward (+x)
         self.neck_limits = torch.tensor([
             [MODEL["joints"][n]["lower"], MODEL["joints"][n]["upper"]] for n in ["neck_yaw_joint", "neck_pitch_joint"]
-        ], device=self.device)
+        ] + ([[-0.5, 0.5]] if cfg.neck_roll else []), device=self.device)
         self.heading_ref = torch.zeros(self.num_envs, device=self.device)
         self.command_timer = torch.zeros(self.num_envs, device=self.device)
         self.filtered_targets = self.robot.data.default_joint_pos[:, self.leg_ids].clone()
+        self.arm_offsets = torch.zeros(self.num_envs, len(self.arm_ids), device=self.device)
 
     def _override_paw_mass(self, paw_mass):
         if not 0.005 <= paw_mass <= 0.2:
@@ -427,13 +473,29 @@ class GomEnv(DirectRLEnv):
         alpha = self.step_dt / 1.0  # ~1 s smoothing: cancel step wobble, follow real turns
         self.heading_ref = wrap(self.heading_ref + alpha * wrap(yaw - self.heading_ref))
         # Head world yaw = torso yaw + sign * q_yaw; head world pitch = torso pitch + sign * q_pitch.
-        desired = torch.stack([-wrap(yaw - self.heading_ref), -pitch], dim=-1) / self.neck_signs
+        parts = [-wrap(yaw - self.heading_ref), -pitch]
+        if self.cfg.neck_roll:
+            gravity = self.robot.data.projected_gravity_b
+            parts.append(-torch.atan2(-gravity[:, 1], -gravity[:, 2]))  # cancel torso roll
+        desired = torch.stack(parts, dim=-1) / self.neck_signs
         return torch.clamp(desired, self.neck_limits[:, 0], self.neck_limits[:, 1])
 
     def arm_positions(self):
         neutral = self.robot.data.default_joint_pos[:, self.arm_ids]
         if self.arm_amplitude == 0:
             return neutral
+        if self.cfg.natural_arms:
+            # Arm i follows the opposite foot (gait offsets: left foot 0.10, right foot 0.60): back when that
+            # foot starts its swing, forward as it lands.
+            phase = self.phase()
+            opposite_swing_start = torch.tensor([0.60, 0.10], device=self.device)
+            wave = -torch.cos(2 * math.pi * (phase[:, None] - opposite_swing_start))
+            scale = (self.commands[:, :1] / 0.1).clamp(0, 1)
+            signs = torch.as_tensor(self.arm_signs, device=self.device, dtype=wave.dtype)
+            target = self.arm_amplitude * wave * scale * signs
+            alpha = self.step_dt / 0.2  # ease in/out when starting or stopping
+            self.arm_offsets = self.arm_offsets + alpha * (target - self.arm_offsets)
+            return neutral + self.arm_offsets
         swing = arm_swing_targets(self.phase(), self.commands[:, 0], self.cfg.gait_period, self.arm_amplitude, self.arm_signs)
         ramp = (self.episode_length_buf * self.step_dt / 2.0).clamp(0, 1)[:, None]  # same 2 s ramp as the reference
         return neutral + swing * ramp
@@ -664,5 +726,6 @@ class GomEnv(DirectRLEnv):
         self.phase_offsets[env_ids] = 0
         self.heading_ref[env_ids] = 0
         self.filtered_targets[env_ids] = positions[:, self.leg_ids]
+        self.arm_offsets[env_ids] = 0
         self.command_timer[env_ids] = 0
         self.episode_returns[env_ids] = 0

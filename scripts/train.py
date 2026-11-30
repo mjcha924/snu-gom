@@ -63,6 +63,8 @@ def main():
     parser.add_argument("--head-stabilization", action="store_true", help="neck counters torso pitch and heading wobble (scripted)")
     parser.add_argument("--command-resample", type=float, help="seconds between new forward commands during training (includes stops)")
     parser.add_argument("--stop-probability", type=float, default=0.3)
+    parser.add_argument("--natural-arms", action="store_true", help="sinusoidal speed-scaled shoulder swing, 6 rad/s shoulder limit")
+    parser.add_argument("--neck-roll", action="store_true", help="sim-only neck roll motor (with --head-stabilization it levels the head)")
     parser.add_argument("--smooth-actions", action="store_true", help="low-pass leg targets (alpha 0.5) and 5x action-rate penalty")
     parser.add_argument("--action-rate-weight", type=float, help="override the action-rate penalty weight (default 0.02; 0.1 with --smooth-actions)")
     parser.add_argument("--init-from", type=Path, help="start a NEW experiment from another run's actor/critic weights")
@@ -142,6 +144,8 @@ def main():
         cfg.paw_collision = args.paw_collision
         cfg.rocker_radius = args.rocker_radius
         cfg.hip_pitch_shift = args.hip_pitch_shift
+        cfg.neck_roll = args.neck_roll
+        cfg.natural_arms = args.natural_arms
         if args.datasheet_speed:
             cfg.speed_overrides = {name: (4.5 if name in XC330_JOINTS else 6.0) for name in LEG_JOINTS}
         cfg.relaxed_termination = args.relaxed_termination
@@ -198,6 +202,10 @@ def main():
             settings["rocker_radius"] = cfg.rocker_radius
         if cfg.hip_pitch_shift:
             settings["hip_pitch_shift"] = cfg.hip_pitch_shift
+        if cfg.neck_roll:
+            settings["neck_roll"] = True
+        if cfg.natural_arms:
+            settings["natural_arms"] = True
         if cfg.speed_overrides:
             settings["speed_overrides"] = cfg.speed_overrides
         if cfg.relaxed_termination:
