@@ -484,8 +484,11 @@ class GomEnv(DirectRLEnv):
         self.contacts = ContactSensor(ContactSensorCfg(
             prim_path="/World/envs/env_.*/Robot/.*", history_length=2, track_air_time=True,
         ))
+        # The floor must cover every environment: 1024 robots at the home scene's 5 m spacing span ~160 m,
+        # and robots beyond a fixed 100 m floor fell into the void within 7 steps.
+        side = math.ceil(math.sqrt(self.cfg.scene.num_envs)) * self.cfg.scene.env_spacing + 20.0
         floor = sim_utils.CuboidCfg(
-            size=(100.0, 100.0, 0.1),
+            size=(max(100.0, side), max(100.0, side), 0.1),
             collision_props=sim_utils.CollisionPropertiesCfg(contact_offset=0.001, rest_offset=0.0),
             physics_material=sim_utils.RigidBodyMaterialCfg(static_friction=0.8, dynamic_friction=0.7),
             visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(0.18, 0.22, 0.27), roughness=0.9),
