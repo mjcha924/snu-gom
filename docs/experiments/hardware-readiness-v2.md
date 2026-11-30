@@ -74,8 +74,12 @@ back, front or a side.
 | `v2_getup` (420 updates) | sim caps XL 0.15 / XC 0.27 N·m | stays down |
 | `v2_getup_strong` (610 updates) | near stall XL 0.45 / XC 0.8 N·m, lying-baseline reward | stays standing when started upright; 0% rise from back/front |
 
+| `v2_getup_curriculum` (reverse curriculum, 500 updates) | near stall | starts mid-fall at ~7–13° tilt; noise-free replays fall 12/12; never advanced past the first tilt level |
+
 Sitting up from the back needs ~0.35 N·m per hip pitch (torso + head ~0.9 kg, CoM ~8 cm from the hip),
-above the sim caps. With stall torques the policy flails without a strategy. Next: a keyframed get-up
+above the sim caps. With stall torques the policy flails without a strategy, and even catching a small
+fall was not learned. Note: the per-step `standing_from_*` training metric counts tilted robots as
+standing before they fall, so it overstates recovery; judge get-up by noise-free replays. Next: a keyframed get-up
 motion to imitate (BD-X-style episodic policy) or a reverse curriculum from near-upright fallen states.
 일어서기는 아직 실패했습니다. 다음은 키프레임 동작 모방 또는 역방향 커리큘럼입니다.
 
