@@ -52,12 +52,12 @@ class KinematicModel:
         return sum(mass * (frames[name][:3, :3] @ local + frames[name][:3, 3]) for name, mass, local in self.inertials) / total
 
 
-def build_reference(samples=80, period=4.0, speed=0.01, clearance=0.005, lean=0.20):
+def build_reference(samples=80, period=4.0, speed=0.01, clearance=0.005, lean=0.20, stance_knee=0.30):
     if samples < 16 or period <= 0 or speed < 0 or clearance < 0 or not 0 <= lean <= 0.32:
         raise ValueError("Invalid reference configuration")
     model = audit_model()
     kinematics = KinematicModel()
-    neutral, height, centers = stance_configuration(0.30, model)
+    neutral, height, centers = stance_configuration(stance_knee, model)
     initial_frames = kinematics.frames(neutral)
     corners = {name: np.array(model["foot_corners"][name]) for name in FOOT_LINKS}
     local_centers = {name: corners[name].mean(axis=0) for name in FOOT_LINKS}

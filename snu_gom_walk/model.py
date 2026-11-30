@@ -34,6 +34,17 @@ ARM_JOINTS = ["left_shoulder_joint", "right_shoulder_joint"] if MODEL_VERSION ==
 FOOT_LINKS = ["left_foot_link", "right_foot_link"]
 
 
+def _joints_with_motor(motor):
+    import csv
+
+    with open(CONFIG_DIR / "joint_parameters.csv", newline="", encoding="utf-8") as handle:
+        return [row["joint"] for row in csv.DictReader(handle) if row["motor_model"] == motor and row["joint"] in LEG_JOINTS]
+
+
+# Leg joints whose servo is listed as XC330-M288-T (hip pitch and knee); used by train.py --xc330-effort.
+XC330_JOINTS = _joints_with_motor("XC330-M288-T")
+
+
 def origin_matrix(element):
     matrix = np.eye(4)
     origin = element.find("origin")

@@ -1,6 +1,7 @@
 """Floating-base SNU-GOM environment for the installed Isaac Lab runtime."""
 
 import math
+from pathlib import Path
 
 import torch
 
@@ -20,6 +21,44 @@ from .stepping import TouchdownTracker, reference_tracking_reward, supported_lif
 
 
 MODEL = audit_model()
+
+
+def mesh_paw_urdf(rocker_radius=None):
+    """Write a sim-only URDF copy whose foot sole boxes are replaced by a convex hull of the paw underside."""
+    import xml.etree.ElementTree as ET
+
+    from .paw_hull import paw_hull_files
+
+    out_dir = ROOT / "assets/generated/urdf"
+    tag = f"_rocker{rocker_radius * 1000:g}" if rocker_radius else ""
+    hulls = paw_hull_files(URDF, FOOT_LINKS, out_dir / f"paw_hulls{tag}", rocker_radius=rocker_radius)
+    tree = ET.parse(URDF)
+    replaced = 0
+    for link in tree.getroot().findall("link"):
+        if link.get("name") not in FOOT_LINKS:
+            continue
+        side = link.get("name").split("_")[0]
+        for collision in link.findall("collision"):
+            if collision.get("name") == f"{side}_paw_shell_collision":
+                link.remove(collision)
+                new = ET.SubElement(link, "collision", {"name": f"{side}_paw_sole_hull_collision"})
+                ET.SubElement(new, "origin", {"xyz": "0 0 0", "rpy": "0 0 0"})
+                geometry = ET.SubElement(new, "geometry")
+                ET.SubElement(geometry, "mesh", {"filename": str(hulls[link.get("name")]["path"])})
+                replaced += 1
+    for mesh in tree.getroot().iter("mesh"):  # the copy lives elsewhere: make every mesh path absolute
+        mesh.set("filename", str((URDF.parent / mesh.get("filename")).resolve()))
+    if replaced != 2:
+        raise ValueError("Expected one paw shell sole collision per foot")
+    out = out_dir / (URDF.stem + f"_meshpaw{tag}.urdf")
+    text = ET.tostring(tree.getroot(), encoding="unicode")
+    if not out.exists() or out.read_text() != text:
+        out.write_text(text)
+    return out
+
+
+# Paw shell CAD mass estimate per foot (config/v2/component_masses.csv, left/right_paw_shell).
+PAW_SHELL_CAD_MASS = 0.0922864048
 
 
 @configclass
@@ -42,6 +81,9 @@ class GomEnvCfg(DirectRLEnvCfg):
     reference_lean = 0.20
     reference_reward_weight = 3.0
     dense_lift_rewards = False
+    # Dense-lift only: measure lift from the mean of the 4 lowest sole corners instead of the single
+    # lowest one, so a heel/toe lift earns partial credit before the whole sole clears the floor.
+    dense_lift_sole_mean = False
     reference_swing_fraction = 0.35
     reference_knee_amplitude = 0.25
     reference_speed_scale = 1.0
@@ -51,6 +93,31 @@ class GomEnvCfg(DirectRLEnvCfg):
     arm_swing_amplitude = 0.25
     stiffness = 4.0
     damping = 0.08
+    # Guided-stand experiment knobs (defaults keep the original baseline unchanged).
+    # saturation_penalty: weight on squared torque above saturation_threshold x effort limit (legs).
+    saturation_penalty = 0.0
+    saturation_threshold = 0.8
+    # effort_overrides: {joint_name: N·m} replacing the model's preview effort limit in simulation only,
+    # e.g. XC330-M288-T hip pitch. The URDF/config files are not changed.
+    effort_overrides = None
+    # paw_shell_mass: sim-only paw shell mass (kg) per foot, replacing the 92.3 g CAD estimate
+    # (config/v2/component_masses.csv, PLA at 0.95 material fraction). The foot link's mass changes by
+    # the difference and its inertia scales with it; its centre of mass is left where it is.
+    paw_shell_mass = None
+    # paw_collision: "box" keeps the URDF's flat sole box; "mesh" swaps each foot's sole box for the
+    # paw shell mesh (imported as its convex hull: flat pad with rounded edges) in a generated URDF copy.
+    # Foot height measurements keep using the box corners (box bottom -26.4 mm vs mesh -26.7 mm).
+    paw_collision = "box"
+    # rocker_radius (m): with paw_collision="mesh", curve the sole across its width (BD-X-style rocker
+    # sole) with this radius; None keeps the real paw underside.
+    rocker_radius = None
+    # speed_overrides: {joint_name: rad/s} replacing the provisional 1 rad/s leg speed limit (sim only).
+    speed_overrides = None
+    # relaxed_termination: end episodes only when a non-foot body touches something, the base drops below
+    # 8 cm or tilts past 75 deg (BD-X ends on torso/head contact). Leaning and stumbling are allowed.
+    relaxed_termination = False
+    # step_rewards: reward foot air time at touchdown and single support while moving.
+    step_rewards = False
     actuator_model = "implicit"
     bam_parameters = None
     bam_voltage = None
@@ -125,13 +192,13 @@ class GomEnv(DirectRLEnv):
                 reference = build_support_seed(
                     period=cfg.gait_period, speed=cfg.speed * cfg.reference_speed_scale, lean=cfg.reference_lean,
                     swing_fraction=cfg.reference_swing_fraction, knee_amplitude=cfg.reference_knee_amplitude,
-                    roll_pulse=cfg.reference_roll_pulse,
+                    roll_pulse=cfg.reference_roll_pulse, stance_knee=cfg.stance_knee,
                 )
                 geometry_valid = reference["position_limits_passed"]
             elif cfg.reference_kind == "ik":
                 from .reference import build_reference
 
-                reference = build_reference(period=cfg.gait_period, speed=cfg.speed, clearance=cfg.foot_clearance, lean=cfg.reference_lean)
+                reference = build_reference(period=cfg.gait_period, speed=cfg.speed, clearance=cfg.foot_clearance, lean=cfg.reference_lean, stance_knee=cfg.stance_knee)
                 geometry_valid = reference["max_position_error_m"] <= 0.002
             else:
                 raise ValueError("Unknown reference kind")
@@ -146,7 +213,38 @@ class GomEnv(DirectRLEnv):
             cfg.robot.actuators["legs"].damping = cfg.damping
         else:
             raise ValueError("Unknown actuator model")
+        self.leg_effort_limits = [MODEL["joints"][name]["effort"] for name in LEG_JOINTS]
+        if cfg.effort_overrides:
+            unknown = set(cfg.effort_overrides) - set(LEG_JOINTS)
+            if unknown:
+                raise ValueError(f"Effort overrides only apply to leg joints: {sorted(unknown)}")
+            if cfg.actuator_model != "implicit":
+                raise ValueError("Effort overrides are only supported with the implicit actuator")
+            limits = dict(cfg.robot.actuators["legs"].effort_limit_sim)
+            limits.update({name: float(value) for name, value in cfg.effort_overrides.items()})
+            cfg.robot.actuators["legs"].effort_limit_sim = limits
+            self.leg_effort_limits = [limits[name] for name in LEG_JOINTS]
+        if cfg.speed_overrides:
+            unknown = set(cfg.speed_overrides) - set(LEG_JOINTS)
+            if unknown:
+                raise ValueError(f"Speed overrides only apply to leg joints: {sorted(unknown)}")
+            speeds = dict(cfg.robot.actuators["legs"].velocity_limit_sim)
+            speeds.update({name: float(value) for name, value in cfg.speed_overrides.items()})
+            cfg.robot.actuators["legs"].velocity_limit_sim = speeds
+        if cfg.rocker_radius and cfg.paw_collision != "mesh":
+            raise ValueError("rocker_radius requires paw_collision='mesh'")
+        if cfg.paw_collision == "mesh":
+            cfg.robot.spawn.asset_path = str(mesh_paw_urdf(cfg.rocker_radius))
+            suffix = "_meshpaw" + (f"_rocker{cfg.rocker_radius * 1000:g}" if cfg.rocker_radius else "")
+            cfg.robot.spawn.usd_dir = str(Path(cfg.robot.spawn.usd_dir).with_name(Path(cfg.robot.spawn.usd_dir).name + suffix))
+        elif cfg.paw_collision != "box":
+            raise ValueError("paw_collision must be 'box' or 'mesh'")
         super().__init__(cfg, render_mode, **kwargs)
+        self.leg_effort_limits = torch.tensor(self.leg_effort_limits, device=self.device)
+        speeds = getattr(cfg.robot.actuators["legs"], "velocity_limit_sim", None)
+        if not isinstance(speeds, dict):
+            speeds = {name: MODEL["joints"][name]["velocity"] for name in LEG_JOINTS}
+        self.leg_speed_limits = torch.tensor([speeds[name] for name in LEG_JOINTS], device=self.device)
         self.bam_audit = None
         if cfg.actuator_model == "bam-xl330-m1":
             from .bam_actuator import verify_bam_runtime
@@ -166,6 +264,9 @@ class GomEnv(DirectRLEnv):
             )
         self.foot_ids, _ = self.robot.find_bodies(FOOT_LINKS, preserve_order=True)
         self.contact_foot_ids, _ = self.contacts.find_bodies(FOOT_LINKS, preserve_order=True)
+        self.robot_mass = MODEL["mass_kg"]
+        if cfg.paw_shell_mass is not None:
+            self.robot_mass = self._override_paw_mass(cfg.paw_shell_mass)
         self.nonfoot_ids = [index for index, name in enumerate(self.contacts.body_names) if name not in FOOT_LINKS]
         self.scales = torch.tensor([0.15, 0.32, 0.65, 0.95, 0.40] * 2, device=self.device)
         self.reference_report = reference
@@ -188,6 +289,24 @@ class GomEnv(DirectRLEnv):
         self.last_metrics = {}
         self.last_terminal = {}
         self.touchdowns = TouchdownTracker(self.num_envs, self.step_dt, self.device)
+
+    def _override_paw_mass(self, paw_mass):
+        if not 0.005 <= paw_mass <= 0.2:
+            raise ValueError("Paw shell mass must be between 5 g and 200 g")
+        delta = paw_mass - PAW_SHELL_CAD_MASS
+        env_ids = torch.arange(self.num_envs, dtype=torch.int, device="cpu")
+        body_ids = torch.tensor(self.foot_ids, dtype=torch.long, device="cpu")
+        masses = self.robot.root_physx_view.get_masses()
+        inertias = self.robot.root_physx_view.get_inertias()
+        old = masses[:, body_ids].clone()
+        new = old + delta
+        masses[:, body_ids] = new
+        inertias[:, body_ids] = inertias[:, body_ids] * (new / old)[..., None]
+        self.robot.root_physx_view.set_masses(masses, env_ids)
+        self.robot.root_physx_view.set_inertias(inertias, env_ids)
+        check = self.robot.root_physx_view.get_masses()[0, body_ids]
+        print(f"[paw mass] foot link masses {old[0].tolist()} -> {check.tolist()} kg; robot {MODEL['mass_kg'] + 2 * delta:.4f} kg", flush=True)
+        return MODEL["mass_kg"] + 2 * delta
 
     def _setup_scene(self):
         self.robot = Articulation(self.cfg.robot)
@@ -228,7 +347,7 @@ class GomEnv(DirectRLEnv):
         limits = self.robot.data.soft_joint_pos_limits[:, self.leg_ids]
         desired = torch.clamp(desired, limits[..., 0], limits[..., 1])
         previous = self.targets[:, self.leg_ids]
-        max_change = self.robot.data.joint_vel_limits[:, self.leg_ids] * self.step_dt
+        max_change = self.leg_speed_limits * self.step_dt
         self.targets[:, self.leg_ids] = previous + torch.clamp(desired - previous, -max_change, max_change)
         self.actions = (self.targets[:, self.leg_ids] - baseline) / self.scales
         if self.arm_ids:
@@ -307,7 +426,10 @@ class GomEnv(DirectRLEnv):
         nonfoot_force = self.contacts.data.net_forces_w[:, self.nonfoot_ids].norm(dim=-1).max(dim=-1).values
         invalid = ~torch.isfinite(self.robot.data.root_state_w).all(dim=-1)
         invalid |= ~torch.isfinite(self.robot.data.joint_pos).all(dim=-1)
-        fallen = (height < 0.10) | (upright < 0.707) | (nonfoot_force > 2.0) | invalid
+        if self.cfg.relaxed_termination:
+            fallen = (height < 0.08) | (upright < 0.26) | (nonfoot_force > 2.0) | invalid
+        else:
+            fallen = (height < 0.10) | (upright < 0.707) | (nonfoot_force > 2.0) | invalid
         timeout = self.episode_length_buf >= self.max_episode_length - 1
         self.last_terminal = {
             "position": self.robot.data.root_pos_w.detach().clone(),
@@ -337,7 +459,9 @@ class GomEnv(DirectRLEnv):
             desired_x = self.reference_values(self.reference_foot_x) * ramp * moving
             swing = desired_heights > 0.002
         expected_contacts = ~swing
-        tracking = torch.exp(-((velocity[:, :2] - self.commands[:, :2]) / 0.025).square().sum(dim=-1))
+        # Step runs command ~0.1 m/s: a 25 mm/s tolerance gives a standing robot ~1e-7 reward and no gradient.
+        speed_tolerance = 0.1 if self.cfg.step_rewards else 0.025
+        tracking = torch.exp(-((velocity[:, :2] - self.commands[:, :2]) / speed_tolerance).square().sum(dim=-1))
         yaw = torch.exp(-((angular[:, 2] - self.commands[:, 2]) / 0.2).square())
         posture = torch.exp(-gravity[:, :2].square().sum(dim=-1) / 0.08)
         contact_match = (contacts == expected_contacts).float().mean(dim=-1)
@@ -379,6 +503,12 @@ class GomEnv(DirectRLEnv):
             # Observed joints only: the scripted arm swing is not the policy's to penalise (same as v1).
             "pose": -0.05 * (self.robot.data.joint_pos[:, self.obs_ids] - self.robot.data.default_joint_pos[:, self.obs_ids]).square().sum(dim=-1),
         }
+        if self.cfg.saturation_penalty > 0:
+            # Penalise holding a leg joint near its torque limit (e.g. squeezing the hips against each
+            # other to brace). Zero below the threshold, 1 per joint at the limit.
+            load = self.robot.data.applied_torque[:, self.leg_ids].abs() / self.leg_effort_limits
+            excess = ((load - self.cfg.saturation_threshold) / (1 - self.cfg.saturation_threshold)).clamp_min(0)
+            terms["saturation"] = -self.cfg.saturation_penalty * excess.square().sum(dim=-1)
         if self.reference_table is not None:
             terms["reference"] = reference_tracking_reward(
                 self.robot.data.joint_pos[:, self.leg_ids], self.reference_positions(), self.cfg.reference_reward_weight,
@@ -387,13 +517,23 @@ class GomEnv(DirectRLEnv):
             terms["clearance"] = 4.0 * (torch.exp(-((heights - desired_heights) / 0.003).square()) * swing).sum(dim=-1)
         if self.cfg.dense_lift_rewards:
             vertical_forces = self.contacts.data.net_forces_w[:, self.contact_foot_ids, 2]
+            lift_heights = heights
+            if self.cfg.dense_lift_sole_mean:
+                lift_heights = self.foot_corners_world()[..., 2].topk(4, dim=-1, largest=False).values.mean(dim=-1)
             lift, unloading = supported_lift_rewards(
-                heights, desired_heights, vertical_forces, MODEL["mass_kg"] * 9.81,
+                lift_heights, desired_heights, vertical_forces, self.robot_mass * 9.81,
                 self.commands[:, 0] > 0.005,
             )
             stable = (-gravity[:, 2] > 0.9) & ~self.reset_terminated
             terms["clearance"] = 4.0 * lift * stable
             terms["unloading"] = 2.0 * unloading * stable
+        if self.cfg.step_rewards:
+            moving = (self.commands[:, 0] > 0.005).float()
+            first = self.contacts.compute_first_contact(self.step_dt)[:, self.contact_foot_ids]
+            air = self.contacts.data.last_air_time[:, self.contact_foot_ids]
+            # Per touchdown: 3 x (air time - 80 ms), capped at 0.25 s; flickering contacts earn nothing.
+            terms["air_time"] = 3.0 * ((air - 0.08).clamp(0.0, 0.25) * first).sum(dim=-1) / self.step_dt * moving
+            terms["single_support"] = 1.0 * (contacts.sum(dim=-1) == 1).float() * moving
         touchdown, alternating = self.touchdowns.update(
             contacts, heights, self.commands[:, 0] > 0.005, self.reset_terminated,
         )
