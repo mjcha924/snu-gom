@@ -74,6 +74,8 @@ def main():
     parser.add_argument("--randomize", action="store_true", help="domain randomization (friction, torso mass/CoM, gains, joints, pushes, noise, delay)")
     parser.add_argument("--neck-roll", action="store_true", help="sim-only neck roll motor (with --head-stabilization it levels the head)")
     parser.add_argument("--heading-hold", action="store_true", help="yaw-rate command from heading error (stops veering)")
+    parser.add_argument("--heading-gain", type=float, default=1.5)
+    parser.add_argument("--heading-rate-cap", type=float, default=0.4, help="rad/s")
     parser.add_argument("--smooth-actions", action="store_true", help="low-pass leg targets (alpha 0.5) and 5x action-rate penalty")
     parser.add_argument("--action-rate-weight", type=float, help="override the action-rate penalty weight (default 0.02; 0.1 with --smooth-actions)")
     parser.add_argument("--init-from", type=Path, help="start a NEW experiment from another run's actor/critic weights")
@@ -156,6 +158,7 @@ def main():
         cfg.neck_roll = args.neck_roll
         cfg.natural_arms = args.natural_arms
         cfg.heading_hold = args.heading_hold
+        cfg.heading_gain, cfg.heading_rate_cap = args.heading_gain, args.heading_rate_cap
         cfg.randomize = args.randomize
         cfg.randomize_disturbances = not args.randomize_physics_only
         if args.carpet:
@@ -223,7 +226,7 @@ def main():
         if cfg.natural_arms:
             settings["natural_arms"] = True
         if cfg.heading_hold:
-            settings["heading_hold"] = True
+            settings.update(heading_hold=True, heading_gain=cfg.heading_gain, heading_rate_cap=cfg.heading_rate_cap)
         if args.task == "getup":
             settings.update(getup_strong=args.getup_strong, getup_curriculum=args.getup_curriculum, getup_advance=args.getup_advance, episode_length_s=6.0)
         if cfg.randomize:

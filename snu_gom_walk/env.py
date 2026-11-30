@@ -241,6 +241,8 @@ class GomEnvCfg(DirectRLEnvCfg):
     # capped at 0.4 rad/s) toward the spawn heading, so the robot stops veering. On hardware the heading
     # comes from the IMU. The policy only follows the yaw-rate command it already observes.
     heading_hold = False
+    heading_gain = 1.5
+    heading_rate_cap = 0.4
     action_filter = None
     action_rate_weight = 0.02
     actuator_model = "implicit"
@@ -540,7 +542,8 @@ class GomEnv(DirectRLEnv):
         if self.cfg.heading_hold:
             yaw, _ = self.torso_yaw_pitch()
             error = torch.remainder(-yaw + math.pi, 2 * math.pi) - math.pi  # target heading 0 (spawn)
-            self.commands[:, 2] = (1.5 * error).clamp(-0.4, 0.4)
+            cap = self.cfg.heading_rate_cap
+            self.commands[:, 2] = (self.cfg.heading_gain * error).clamp(-cap, cap)
         if self.cfg.head_stabilization:
             self.targets[:, self.neck_ids] = self.head_targets()
 
