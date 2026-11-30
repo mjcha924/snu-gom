@@ -237,6 +237,10 @@ class GomEnvCfg(DirectRLEnvCfg):
     stop_probability = 0.3
     # action_filter: low-pass (exponential) filter on the policy's leg targets, 0 < alpha <= 1 (1 = off);
     # action_rate_weight: penalty on action change per step (0.02 originally). Reduce joint chatter.
+    # heading_hold: outside the policy, set the yaw-rate command from the heading error (1.5 x error,
+    # capped at 0.4 rad/s) toward the spawn heading, so the robot stops veering. On hardware the heading
+    # comes from the IMU. The policy only follows the yaw-rate command it already observes.
+    heading_hold = False
     action_filter = None
     action_rate_weight = 0.02
     actuator_model = "implicit"
@@ -533,6 +537,10 @@ class GomEnv(DirectRLEnv):
                 speed = 0.04 + (self.cfg.speed - 0.04) * torch.rand(len(ids), device=self.device)
                 stop = torch.rand(len(ids), device=self.device) < self.cfg.stop_probability
                 self.commands[ids, 0] = torch.where(stop, torch.zeros_like(speed), speed)
+        if self.cfg.heading_hold:
+            yaw, _ = self.torso_yaw_pitch()
+            error = torch.remainder(-yaw + math.pi, 2 * math.pi) - math.pi  # target heading 0 (spawn)
+            self.commands[:, 2] = (1.5 * error).clamp(-0.4, 0.4)
         if self.cfg.head_stabilization:
             self.targets[:, self.neck_ids] = self.head_targets()
 
