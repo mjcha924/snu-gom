@@ -243,6 +243,11 @@ class GomEnvCfg(DirectRLEnvCfg):
     heading_hold = False
     heading_gain = 1.5
     heading_rate_cap = 0.4
+    # lateral_hold: outside the policy, set the sideways velocity command from the sideways offset from the
+    # spawn line (gain x offset, capped), so the robot stops crabbing. On hardware this needs odometry.
+    lateral_hold = False
+    lateral_gain = 0.5
+    lateral_speed_cap = 0.03
     action_filter = None
     action_rate_weight = 0.02
     actuator_model = "implicit"
@@ -544,6 +549,10 @@ class GomEnv(DirectRLEnv):
             error = torch.remainder(-yaw + math.pi, 2 * math.pi) - math.pi  # target heading 0 (spawn)
             cap = self.cfg.heading_rate_cap
             self.commands[:, 2] = (self.cfg.heading_gain * error).clamp(-cap, cap)
+        if self.cfg.lateral_hold:
+            offset = self.robot.data.root_pos_w[:, 1] - self.scene.env_origins[:, 1]
+            cap = self.cfg.lateral_speed_cap
+            self.commands[:, 1] = (-self.cfg.lateral_gain * offset).clamp(-cap, cap) * (self.commands[:, 0] > 0.005)
         if self.cfg.head_stabilization:
             self.targets[:, self.neck_ids] = self.head_targets()
 
