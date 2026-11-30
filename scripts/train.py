@@ -53,6 +53,7 @@ def main():
     parser.add_argument("--paw-mass", type=float, help="sim-only paw shell mass per foot in kg (CAD estimate 0.092)")
     parser.add_argument("--paw-collision", choices=["box", "mesh"], default="box", help="foot sole collision: URDF box or paw mesh hull")
     parser.add_argument("--rocker-radius", type=float, help="with --paw-collision mesh: rocker sole radius across the width (m)")
+    parser.add_argument("--hip-pitch-shift", type=float, help="move hip pitch joints sideways (m; -0.006 = v1 short green link spacing)")
     parser.add_argument("--datasheet-speed", action="store_true",
                         help="sim-only leg speed limits near datasheet under load: XL330 6.0, XC330 4.5 rad/s (provisional: 1.0)")
     parser.add_argument("--relaxed-termination", action="store_true", help="end episodes only on non-foot contact, base < 8 cm or tilt > 75 deg")
@@ -138,6 +139,7 @@ def main():
         cfg.paw_shell_mass = args.paw_mass
         cfg.paw_collision = args.paw_collision
         cfg.rocker_radius = args.rocker_radius
+        cfg.hip_pitch_shift = args.hip_pitch_shift
         if args.datasheet_speed:
             cfg.speed_overrides = {name: (4.5 if name in XC330_JOINTS else 6.0) for name in LEG_JOINTS}
         cfg.relaxed_termination = args.relaxed_termination
@@ -188,6 +190,8 @@ def main():
             settings["paw_collision"] = cfg.paw_collision
         if cfg.rocker_radius:
             settings["rocker_radius"] = cfg.rocker_radius
+        if cfg.hip_pitch_shift:
+            settings["hip_pitch_shift"] = cfg.hip_pitch_shift
         if cfg.speed_overrides:
             settings["speed_overrides"] = cfg.speed_overrides
         if cfg.relaxed_termination:

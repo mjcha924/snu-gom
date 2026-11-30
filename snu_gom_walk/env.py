@@ -23,7 +23,7 @@ from .stepping import TouchdownTracker, reference_tracking_reward, supported_lif
 MODEL = audit_model()
 
 
-def mesh_paw_urdf(rocker_radius=None):
+def mesh_paw_urdf(rocker_radius=None, hip_pitch_shift=None, mesh_paws=True):
     """Write a sim-only URDF copy whose foot sole boxes are replaced by a convex hull of the paw underside."""
     import xml.etree.ElementTree as ET
 
@@ -31,10 +31,29 @@ def mesh_paw_urdf(rocker_radius=None):
 
     out_dir = ROOT / "assets/generated/urdf"
     tag = f"_rocker{rocker_radius * 1000:g}" if rocker_radius else ""
-    hulls = paw_hull_files(URDF, FOOT_LINKS, out_dir / f"paw_hulls{tag}", rocker_radius=rocker_radius)
     tree = ET.parse(URDF)
     replaced = 0
-    for link in tree.getroot().findall("link"):
+    hip_tag = ""
+    if hip_pitch_shift:
+        import numpy as np
+
+        from .paw_hull import _world_rotations
+
+        rotations = _world_rotations(tree.getroot())
+        for joint in tree.getroot().findall("joint"):
+            name = joint.get("name")
+            if name in ("left_hip_pitch_joint", "right_hip_pitch_joint"):
+                side = 1.0 if name.startswith("left") else -1.0  # robot left is +y
+                parent = joint.find("parent").get("link")
+                local = rotations[parent].T @ np.array([0.0, side * hip_pitch_shift, 0.0])
+                origin = joint.find("origin")
+                xyz = np.array([float(v) for v in origin.get("xyz").split()]) + local
+                origin.set("xyz", " ".join(f"{v:.9g}" for v in xyz))
+        hip_tag = f"_hip{hip_pitch_shift * 1000:+g}mm"
+    if not mesh_paws:
+        replaced = 2
+    hulls = paw_hull_files(URDF, FOOT_LINKS, out_dir / f"paw_hulls{tag}", rocker_radius=rocker_radius) if mesh_paws else {}
+    for link in tree.getroot().findall("link") if mesh_paws else []:
         if link.get("name") not in FOOT_LINKS:
             continue
         side = link.get("name").split("_")[0]
@@ -50,7 +69,7 @@ def mesh_paw_urdf(rocker_radius=None):
         mesh.set("filename", str((URDF.parent / mesh.get("filename")).resolve()))
     if replaced != 2:
         raise ValueError("Expected one paw shell sole collision per foot")
-    out = out_dir / (URDF.stem + f"_meshpaw{tag}.urdf")
+    out = out_dir / (URDF.stem + ("_meshpaw" if mesh_paws else "") + tag + hip_tag + ".urdf")
     text = ET.tostring(tree.getroot(), encoding="unicode")
     if not out.exists() or out.read_text() != text:
         out.write_text(text)
@@ -111,6 +130,9 @@ class GomEnvCfg(DirectRLEnvCfg):
     # rocker_radius (m): with paw_collision="mesh", curve the sole across its width (BD-X-style rocker
     # sole) with this radius; None keeps the real paw underside.
     rocker_radius = None
+    # hip_pitch_shift (m): move each hip pitch joint (and everything below it) sideways in a generated URDF
+    # copy; + outward, - inward. -0.006 reproduces the v1 (short green hip roll link) spacing on v2.
+    hip_pitch_shift = None
     # speed_overrides: {joint_name: rad/s} replacing the provisional 1 rad/s leg speed limit (sim only).
     speed_overrides = None
     # relaxed_termination: end episodes only when a non-foot body touches something, the base drops below
@@ -243,9 +265,10 @@ class GomEnv(DirectRLEnv):
             cfg.robot.actuators["legs"].velocity_limit_sim = speeds
         if cfg.rocker_radius and cfg.paw_collision != "mesh":
             raise ValueError("rocker_radius requires paw_collision='mesh'")
-        if cfg.paw_collision == "mesh":
-            cfg.robot.spawn.asset_path = str(mesh_paw_urdf(cfg.rocker_radius))
-            suffix = "_meshpaw" + (f"_rocker{cfg.rocker_radius * 1000:g}" if cfg.rocker_radius else "")
+        if cfg.paw_collision == "mesh" or cfg.hip_pitch_shift:
+            cfg.robot.spawn.asset_path = str(mesh_paw_urdf(cfg.rocker_radius, cfg.hip_pitch_shift, cfg.paw_collision == "mesh"))
+            suffix = ("_meshpaw" if cfg.paw_collision == "mesh" else "") + (f"_rocker{cfg.rocker_radius * 1000:g}" if cfg.rocker_radius else "")
+            suffix += f"_hip{cfg.hip_pitch_shift * 1000:+g}mm" if cfg.hip_pitch_shift else ""
             cfg.robot.spawn.usd_dir = str(Path(cfg.robot.spawn.usd_dir).with_name(Path(cfg.robot.spawn.usd_dir).name + suffix))
         elif cfg.paw_collision != "box":
             raise ValueError("paw_collision must be 'box' or 'mesh'")
