@@ -77,12 +77,17 @@ def main():
     parser.add_argument("--heading-gain", type=float, default=1.5)
     parser.add_argument("--steer-commands", action="store_true", help="train walking, turning while walking, turning in place and heading hold together")
     parser.add_argument("--drift-weight", type=float, default=1.0, help="steer: weight of the averaged sideways-velocity reward")
+    parser.add_argument("--head-controller", choices=["v1", "smooth"], default="v1", help="scripted neck controller")
     parser.add_argument("--head-style", choices=["stabilize", "waddle"], default="stabilize", help="neck yaw+pitch head motion")
     parser.add_argument("--push-recovery", action="store_true",
                         help="random pushes up to --push-max m/s every 2.5-5 s; stepping is not penalised for "
                              "--push-recovery-s after each push (replaces the +-0.15 m/s randomization push)")
     parser.add_argument("--push-max", type=float, default=0.45)
     parser.add_argument("--push-recovery-s", type=float, default=1.0)
+    parser.add_argument("--smooth-turns", action="store_true",
+                        help="turn by angle along a min-jerk heading profile; penalise foot twist and yaw acceleration")
+    parser.add_argument("--turn-step-penalty", type=float, default=0.5)
+    parser.add_argument("--push-interval", type=float, nargs=2, default=[2.5, 5.0], metavar=("LOW", "HIGH"))
     parser.add_argument("--turn-by-angle", action="store_true", help="steer: train turn-in-place by an angle, few steps, then settle")
     parser.add_argument("--drift-gated", action="store_true", help="steer: drift reward only while tracking the forward command")
     parser.add_argument("--tracking-tolerance", type=float, help="velocity tracking scale in m/s (default 0.1 with step rewards)")
@@ -180,6 +185,9 @@ def main():
         cfg.drift_gated, cfg.tracking_tolerance = args.drift_gated, args.tracking_tolerance
         cfg.turn_by_angle = args.turn_by_angle
         cfg.head_style = args.head_style
+        cfg.head_controller = args.head_controller
+        cfg.smooth_turns, cfg.turn_step_penalty = args.smooth_turns, args.turn_step_penalty
+        cfg.push_interval_s = tuple(args.push_interval)
         cfg.push_recovery, cfg.push_max, cfg.push_recovery_s = args.push_recovery, args.push_max, args.push_recovery_s
         cfg.randomize = args.randomize
         cfg.randomize_disturbances = not args.randomize_physics_only
@@ -263,8 +271,14 @@ def main():
                 settings.update(drift_weight=cfg.drift_weight, drift_lateral_scale=cfg.drift_lateral_scale)
         if cfg.head_style != "stabilize":
             settings["head_style"] = cfg.head_style
+        if cfg.head_controller != "v1":
+            settings["head_controller"] = cfg.head_controller
         if cfg.push_recovery:
-            settings.update(push_recovery=True, push_max=cfg.push_max, push_recovery_s=cfg.push_recovery_s)
+            settings.update(push_recovery=True, push_max=cfg.push_max, push_recovery_s=cfg.push_recovery_s,
+                            push_interval_s=list(cfg.push_interval_s))
+        if cfg.smooth_turns:
+            settings.update(smooth_turns=True, turn_step_penalty=cfg.turn_step_penalty, turn_peak_rate=cfg.turn_peak_rate,
+                            foot_twist_weight=cfg.foot_twist_weight, yaw_accel_weight=cfg.yaw_accel_weight)
         if cfg.lateral_hold:
             settings.update(lateral_hold=True, lateral_gain=cfg.lateral_gain, lateral_speed_cap=cfg.lateral_speed_cap)
         if args.task == "getup":

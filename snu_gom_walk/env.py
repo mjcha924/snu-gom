@@ -237,6 +237,17 @@ class GomEnvCfg(DirectRLEnvCfg):
     head_style = "stabilize"
     head_waddle_yaw = 0.8
     head_nod_deg = 4.0
+    # head_controller: "v1" (runs up to v2_steer_push) adds 1.3 x the yaw command and fully cancels every
+    # step's wobble, so the neck jumped up to 1.7 rad in one step when a turn started and reached 11 rad/s.
+    # "smooth" (yaw only; pitch as v1): partial wobble cancellation (head_cancel), a gaze lead toward the target heading (turn by angle)
+    # or 0.5 s along the commanded turn, capped at head_yaw_cap, then a critically damped 2nd-order filter
+    # (head_bandwidth_hz) with a speed limit (head_rate_limit rad/s, inside XL330 no-load speed); the waddle
+    # and nod fade in/out over ~0.3 s instead of switching.
+    head_controller = "v1"
+    head_cancel = 0.6
+    head_yaw_cap = 0.6
+    head_bandwidth_hz = 2.0
+    head_rate_limit = 3.0
     # command_resample_s: during training, every this many seconds each robot gets a new forward command:
     # 0 (stop) with stop_probability, else uniform in [0.04, speed]. None keeps one command per episode.
     command_resample_s = None
@@ -286,6 +297,16 @@ class GomEnvCfg(DirectRLEnvCfg):
     push_max = 0.45
     push_interval_s = (2.5, 5.0)
     push_recovery_s = 1.0
+    # smooth_turns (with turn_by_angle): follow a minimum-jerk heading profile (peak turn_peak_rate rad/s, at
+    # least 0.6 s) instead of a 2 x error step that let the policy snap round in 3 rad/s bursts while twisting
+    # on planted feet. Yaw command = profile rate + 2 x profile error; rewarded for tracking the profile.
+    # Also: foot_twist_weight x sum over loaded feet of foot yaw rate^2 (turn by stepping, not pivoting),
+    # yaw_accel_weight x (torso yaw acceleration)^2, and turn_step_penalty per touchdown (was 0.5).
+    smooth_turns = False
+    turn_peak_rate = 1.0
+    foot_twist_weight = 1.0
+    yaw_accel_weight = 0.0005
+    turn_step_penalty = 0.5
     # command_schedule: evaluation only, [[t_start, forward m/s, yaw rad/s or None = hold heading], ...].
     command_schedule = None
     lateral_hold = False
@@ -505,12 +526,20 @@ class GomEnv(DirectRLEnv):
             [MODEL["joints"][n]["lower"], MODEL["joints"][n]["upper"]] for n in ["neck_yaw_joint", "neck_pitch_joint"]
         ] + ([[-0.5, 0.5]] if cfg.neck_roll else []), device=self.device)
         self.heading_ref = torch.zeros(self.num_envs, device=self.device)
+        self.head_position = torch.zeros(self.num_envs, 2, device=self.device)
+        self.head_velocity = torch.zeros(self.num_envs, 2, device=self.device)
+        self.head_step_weight = torch.zeros(self.num_envs, device=self.device)
+        self.head_lead = torch.zeros(self.num_envs, device=self.device)
         self.command_timer = torch.zeros(self.num_envs, device=self.device)
         self.command_obs_scale = torch.tensor([10.0, 10.0, 1.0], device=self.device)
         self.turn_mode = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
         self.turn_done = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
         self.heading_mode = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
         self.heading_target = torch.zeros(self.num_envs, device=self.device)
+        self.turn_start = torch.zeros(self.num_envs, device=self.device)
+        self.turn_elapsed = torch.zeros(self.num_envs, device=self.device)
+        self.turn_reference_error = torch.zeros(self.num_envs, device=self.device)
+        self.previous_yaw_rate = torch.zeros(self.num_envs, device=self.device)
         self.drift_average = torch.zeros(self.num_envs, 2, device=self.device)
         self.schedule_index = torch.full((self.num_envs,), -1, dtype=torch.long, device=self.device)
         self.filtered_targets = self.robot.data.default_joint_pos[:, self.leg_ids].clone()
@@ -615,7 +644,21 @@ class GomEnv(DirectRLEnv):
             cap = self.cfg.steer_rate_cap
             hold = (self.cfg.steer_heading_gain * error).clamp(-cap, cap)
             self.commands[:, 2] = torch.where(self.heading_mode, hold, self.commands[:, 2])
-            if self.turn_mode.any():
+            if self.turn_mode.any() and self.cfg.smooth_turns:
+                self.turn_elapsed += self.step_dt
+                total = torch.remainder(self.heading_target - self.turn_start + math.pi, 2 * math.pi) - math.pi
+                duration = (1.875 * total.abs() / self.cfg.turn_peak_rate).clamp_min(0.6)
+                s = (self.turn_elapsed / duration).clamp(0, 1)
+                reference = self.turn_start + total * (10 * s**3 - 15 * s**4 + 6 * s**5)
+                reference_rate = total / duration * (30 * s**2 - 60 * s**3 + 30 * s**4) * (s < 1).float()
+                reference_error = torch.remainder(reference - yaw + math.pi, 2 * math.pi) - math.pi
+                self.turn_reference_error = reference_error
+                self.turn_done |= self.turn_mode & (s >= 1) & (error.abs() < math.radians(3.0))
+                turn = torch.where(self.turn_done, torch.zeros_like(error),
+                                   (reference_rate + 2.0 * reference_error).clamp(-1.2, 1.2))
+                self.commands[:, 2] = torch.where(self.turn_mode, turn, self.commands[:, 2])
+                self.turn_error = error
+            elif self.turn_mode.any():
                 self.turn_done |= self.turn_mode & (error.abs() < math.radians(3.0))
                 turn = torch.where(self.turn_done, torch.zeros_like(error), (2.0 * error).clamp(-1.2, 1.2))
                 self.commands[:, 2] = torch.where(self.turn_mode, turn, self.commands[:, 2])
@@ -692,7 +735,9 @@ class GomEnv(DirectRLEnv):
                 angle = sign[by_angle] * math.radians(20.0) + sign[by_angle] * math.radians(80.0) * torch.rand(len(sub), device=self.device)
                 self.heading_target[sub] = yaw[sub] + angle
                 self.turn_mode[sub] = True
-                self.commands[sub, 2] = (2.0 * angle).clamp(-1.2, 1.2)
+                self.turn_start[sub] = yaw[sub]
+                self.turn_elapsed[sub] = 0
+                self.commands[sub, 2] = 0.0 if self.cfg.smooth_turns else (2.0 * angle).clamp(-1.2, 1.2)
                 self.command_timer[sub] = -2.0  # 5 s to turn and settle
 
     def apply_schedule(self):
@@ -719,6 +764,8 @@ class GomEnv(DirectRLEnv):
         self.heading_mode[changed] = holding[changed]
         self.turn_mode[changed] = turning[changed]
         self.turn_done[changed] = False
+        self.turn_start[changed] = yaw[changed]
+        self.turn_elapsed[changed] = 0
 
     def draw_steering(self, ids):
         self.commands[ids, 1:] = 0
@@ -736,6 +783,8 @@ class GomEnv(DirectRLEnv):
         return yaw, pitch
 
     def head_targets(self):
+        if self.cfg.head_controller == "smooth":
+            return self.smooth_head_targets()
         yaw, pitch = self.torso_yaw_pitch()
         wrap = lambda a: torch.remainder(a + math.pi, 2 * math.pi) - math.pi
         alpha = self.step_dt / 1.0  # ~1 s smoothing: cancel step wobble, follow real turns
@@ -756,6 +805,41 @@ class GomEnv(DirectRLEnv):
             parts.append(-torch.atan2(-gravity[:, 1], -gravity[:, 2]))  # cancel torso roll
         desired = torch.stack(parts, dim=-1) / self.neck_signs
         return torch.clamp(desired, self.neck_limits[:, 0], self.neck_limits[:, 1])
+
+    def smooth_head_targets(self):
+        """head_controller="smooth": neck yaw + pitch targets that move like a head, not a gimbal."""
+        dt = self.step_dt
+        yaw, pitch = self.torso_yaw_pitch()
+        wrap = lambda a: torch.remainder(a + math.pi, 2 * math.pi) - math.pi
+        self.heading_ref = wrap(self.heading_ref + (dt / 0.5) * wrap(yaw - self.heading_ref))
+        wobble = wrap(yaw - self.heading_ref)
+        # Gaze lead: toward the target heading when turning by an angle, else 0.5 s along the commanded turn.
+        lead = 0.5 * self.commands[:, 2]
+        if self.cfg.turn_by_angle and self.turn_mode.any():
+            error = getattr(self, "turn_error", torch.zeros_like(lead))
+            lead = torch.where(self.turn_mode & ~self.turn_done, 0.7 * error, lead)
+        self.head_lead += (dt / 0.25) * (lead - self.head_lead)
+        cap = self.cfg.head_yaw_cap
+        goal_yaw = (-self.cfg.head_cancel * wobble + self.head_lead).clamp(-cap, cap)
+        # Pitch stays a full, unfiltered counter-pitch as in v1: the head is ~14% of the robot's mass and the
+        # policies were trained with it as a balance aid (partial or lagged pitch made the torso lean 7-12 deg
+        # forward instead of 4-6 and tip over at the start). v1 pitch was already gentle (p95 0.5 rad/s).
+        goal_pitch = -pitch
+        self.head_step_weight += (dt / 0.3) * (self.stepping().float() - self.head_step_weight)
+        if self.cfg.head_style == "waddle":
+            gravity = self.robot.data.projected_gravity_b
+            roll = torch.atan2(-gravity[:, 1], -gravity[:, 2])  # + = leaning onto the left side
+            nod = math.radians(self.cfg.head_nod_deg) * 0.5 * (1 - torch.cos(4 * math.pi * self.phase()))
+            goal_yaw = (goal_yaw + self.cfg.head_waddle_yaw * roll * self.head_step_weight).clamp(-cap, cap)
+            goal_pitch = goal_pitch + nod * self.head_step_weight
+        # Yaw only: critically damped 2nd-order filter with a speed limit.
+        omega = 2 * math.pi * self.cfg.head_bandwidth_hz
+        acceleration = omega * omega * (goal_yaw - self.head_position[:, 0]) - 2 * omega * self.head_velocity[:, 0]
+        self.head_velocity[:, 0] = (self.head_velocity[:, 0] + acceleration * dt).clamp(-self.cfg.head_rate_limit, self.cfg.head_rate_limit)
+        self.head_position[:, 0] = self.head_position[:, 0] + self.head_velocity[:, 0] * dt
+        self.head_position[:, 1] = goal_pitch
+        desired = self.head_position / self.neck_signs[:2]
+        return torch.clamp(desired, self.neck_limits[:2, 0], self.neck_limits[:2, 1])
 
     def arm_positions(self):
         neutral = self.robot.data.default_joint_pos[:, self.arm_ids]
@@ -974,10 +1058,21 @@ class GomEnv(DirectRLEnv):
             # Turn by angle: close the heading error fast (instead of matching a yaw rate), with few footsteps.
             error = getattr(self, "turn_error", torch.zeros(self.num_envs, device=self.device)).abs()
             active = self.turn_mode.float()
-            terms["yaw"] = terms["yaw"] * (1 - active)
-            terms["turn_heading"] = 2.0 * torch.exp(-(error / 0.15).square()) * active
+            if self.cfg.smooth_turns:  # keep the yaw-rate term (the command is now a smooth profile)
+                reference_error = self.turn_reference_error.abs()
+                terms["turn_heading"] = 2.0 * torch.exp(-(reference_error / 0.1).square()) * active
+            else:
+                terms["yaw"] = terms["yaw"] * (1 - active)
+                terms["turn_heading"] = 2.0 * torch.exp(-(error / 0.15).square()) * active
             touchdowns = self.contacts.compute_first_contact(self.step_dt)[:, self.contact_foot_ids].float().sum(dim=-1)
-            terms["turn_steps"] = -0.5 * touchdowns / self.step_dt * (self.turn_mode & ~self.turn_done).float()
+            terms["turn_steps"] = (-self.cfg.turn_step_penalty * touchdowns / self.step_dt
+                                   * (self.turn_mode & ~self.turn_done).float())
+        if self.cfg.smooth_turns:
+            foot_yaw_rate = self.robot.data.body_ang_vel_w[:, self.foot_ids, 2]
+            terms["foot_twist"] = -self.cfg.foot_twist_weight * (foot_yaw_rate.square() * contacts.float()).sum(dim=-1)
+            yaw_acceleration = (angular[:, 2] - self.previous_yaw_rate) / self.step_dt
+            terms["yaw_accel"] = -self.cfg.yaw_accel_weight * yaw_acceleration.square() * (~self.reset_terminated).float()
+            self.previous_yaw_rate = angular[:, 2].clone()
         if self.cfg.steer_commands:
             # Drift: per-step sideways/yaw velocity swings with every step; average over ~one gait period
             # and reward tracking the command (1 cm/s and 0.05 rad/s scales).
@@ -1040,12 +1135,20 @@ class GomEnv(DirectRLEnv):
         self.turn_mode[env_ids] = False
         self.turn_done[env_ids] = False
         self.heading_target[env_ids] = 0
+        self.turn_start[env_ids] = 0
+        self.turn_elapsed[env_ids] = 0
+        self.turn_reference_error[env_ids] = 0
+        self.previous_yaw_rate[env_ids] = 0
         self.drift_average[env_ids] = 0
         self.schedule_index[env_ids] = -1
         if self.cfg.steer_commands and self.cfg.task == "walk" and not self.cfg.evaluation:
             self.draw_commands(env_ids, reset=True)
         self.phase_offsets[env_ids] = 0
         self.heading_ref[env_ids] = 0
+        self.head_position[env_ids] = 0
+        self.head_velocity[env_ids] = 0
+        self.head_step_weight[env_ids] = 0
+        self.head_lead[env_ids] = 0
         self.filtered_targets[env_ids] = positions[:, self.leg_ids]
         self.arm_offsets[env_ids] = 0
         self.last_raw_actions[env_ids] = 0
