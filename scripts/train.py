@@ -77,6 +77,7 @@ def main():
     parser.add_argument("--heading-gain", type=float, default=1.5)
     parser.add_argument("--steer-commands", action="store_true", help="train walking, turning while walking, turning in place and heading hold together")
     parser.add_argument("--drift-weight", type=float, default=1.0, help="steer: weight of the averaged sideways-velocity reward")
+    parser.add_argument("--turn-by-angle", action="store_true", help="steer: train turn-in-place by an angle, few steps, then settle")
     parser.add_argument("--drift-gated", action="store_true", help="steer: drift reward only while tracking the forward command")
     parser.add_argument("--tracking-tolerance", type=float, help="velocity tracking scale in m/s (default 0.1 with step rewards)")
     parser.add_argument("--drift-lateral-scale", type=float, default=0.01, help="steer: sideways drift scale (m/s)")
@@ -171,6 +172,7 @@ def main():
         cfg.steer_commands = args.steer_commands
         cfg.drift_weight, cfg.drift_lateral_scale = args.drift_weight, args.drift_lateral_scale
         cfg.drift_gated, cfg.tracking_tolerance = args.drift_gated, args.tracking_tolerance
+        cfg.turn_by_angle = args.turn_by_angle
         cfg.randomize = args.randomize
         cfg.randomize_disturbances = not args.randomize_physics_only
         if args.carpet:
@@ -245,6 +247,8 @@ def main():
             settings.update(steer_commands=True, steer_heading_gain=cfg.steer_heading_gain, steer_rate_cap=cfg.steer_rate_cap)
             if cfg.drift_gated:
                 settings["drift_gated"] = True
+            if cfg.turn_by_angle:
+                settings["turn_by_angle"] = True
             if cfg.tracking_tolerance:
                 settings["tracking_tolerance"] = cfg.tracking_tolerance
             if cfg.drift_weight != 1.0 or cfg.drift_lateral_scale != 0.01:

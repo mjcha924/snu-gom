@@ -267,6 +267,10 @@ class GomEnvCfg(DirectRLEnvCfg):
     tracking_tolerance = None
     # heading_trim: evaluation, rad added to the held heading (steering trim against a systematic crab).
     heading_trim = 0.0
+    # turn_by_angle: part of the turn-in-place draws become "turn by an angle" (20-100 deg either way, up to
+    # 5 s): the yaw command is 2 x the remaining heading error (capped at 1.2 rad/s), rewarded for closing the
+    # error fast with few footsteps, and latched to 0 within 3 deg so the robot settles and stands still.
+    turn_by_angle = False
     # command_schedule: evaluation only, [[t_start, forward m/s, yaw rad/s or None = hold heading], ...].
     command_schedule = None
     lateral_hold = False
@@ -487,6 +491,8 @@ class GomEnv(DirectRLEnv):
         self.heading_ref = torch.zeros(self.num_envs, device=self.device)
         self.command_timer = torch.zeros(self.num_envs, device=self.device)
         self.command_obs_scale = torch.tensor([10.0, 10.0, 1.0], device=self.device)
+        self.turn_mode = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
+        self.turn_done = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
         self.heading_mode = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
         self.heading_target = torch.zeros(self.num_envs, device=self.device)
         self.drift_average = torch.zeros(self.num_envs, 2, device=self.device)
@@ -589,6 +595,11 @@ class GomEnv(DirectRLEnv):
             cap = self.cfg.steer_rate_cap
             hold = (self.cfg.steer_heading_gain * error).clamp(-cap, cap)
             self.commands[:, 2] = torch.where(self.heading_mode, hold, self.commands[:, 2])
+            if self.turn_mode.any():
+                self.turn_done |= self.turn_mode & (error.abs() < math.radians(3.0))
+                turn = torch.where(self.turn_done, torch.zeros_like(error), (2.0 * error).clamp(-1.2, 1.2))
+                self.commands[:, 2] = torch.where(self.turn_mode, turn, self.commands[:, 2])
+                self.turn_error = error
         if self.cfg.heading_hold:
             yaw, _ = self.torso_yaw_pitch()
             error = torch.remainder(-yaw + math.pi, 2 * math.pi) - math.pi  # target heading 0 (spawn)
@@ -634,6 +645,18 @@ class GomEnv(DirectRLEnv):
             new_heading = rand() < 0.33
             self.heading_target[ids] = yaw[ids] + new_heading * (rand() * 2 - 1) * (math.pi / 3)
         self.heading_mode[ids] = hold
+        self.turn_mode[ids] = False
+        self.turn_done[ids] = False
+        if self.cfg.turn_by_angle and not reset:
+            by_angle = in_place & (rand() < 0.6)
+            if by_angle.any():
+                sub = ids[by_angle]
+                yaw, _ = self.torso_yaw_pitch()
+                angle = sign[by_angle] * math.radians(20.0) + sign[by_angle] * math.radians(80.0) * torch.rand(len(sub), device=self.device)
+                self.heading_target[sub] = yaw[sub] + angle
+                self.turn_mode[sub] = True
+                self.commands[sub, 2] = (2.0 * angle).clamp(-1.2, 1.2)
+                self.command_timer[sub] = -2.0  # 5 s to turn and settle
 
     def apply_schedule(self):
         t = self.episode_length_buf * self.step_dt
@@ -645,15 +668,20 @@ class GomEnv(DirectRLEnv):
             return
         self.schedule_index = index
         forward = torch.tensor([float(row[1]) for row in schedule], device=self.device)[index]
-        rate = torch.tensor([0.0 if row[2] is None else float(row[2]) for row in schedule], device=self.device)[index]
+        turn_deg = [float(row[2].split(":")[1]) if isinstance(row[2], str) else 0.0 for row in schedule]
+        rate = torch.tensor([0.0 if row[2] is None or isinstance(row[2], str) else float(row[2]) for row in schedule], device=self.device)[index]
         holding = torch.tensor([row[2] is None for row in schedule], device=self.device)[index]
+        turning = torch.tensor([isinstance(row[2], str) for row in schedule], device=self.device)[index]
+        offset = torch.tensor([math.radians(d) for d in turn_deg], device=self.device)[index]
         yaw, _ = self.torso_yaw_pitch()
         yaw = torch.where(t < 1e-6, torch.zeros_like(yaw), yaw)  # spawn heading at the first step
         self.commands[changed, 0] = forward[changed]
         self.commands[changed, 1] = 0
         self.commands[changed, 2] = rate[changed]
-        self.heading_target[changed] = yaw[changed] + self.cfg.heading_trim
+        self.heading_target[changed] = yaw[changed] + self.cfg.heading_trim + offset[changed]
         self.heading_mode[changed] = holding[changed]
+        self.turn_mode[changed] = turning[changed]
+        self.turn_done[changed] = False
 
     def draw_steering(self, ids):
         self.commands[ids, 1:] = 0
@@ -898,6 +926,14 @@ class GomEnv(DirectRLEnv):
         touchdown, alternating = self.touchdowns.update(
             contacts, heights, self.stepping(), self.reset_terminated,
         )
+        if self.cfg.turn_by_angle:
+            # Turn by angle: close the heading error fast (instead of matching a yaw rate), with few footsteps.
+            error = getattr(self, "turn_error", torch.zeros(self.num_envs, device=self.device)).abs()
+            active = self.turn_mode.float()
+            terms["yaw"] = terms["yaw"] * (1 - active)
+            terms["turn_heading"] = 2.0 * torch.exp(-(error / 0.15).square()) * active
+            touchdowns = self.contacts.compute_first_contact(self.step_dt)[:, self.contact_foot_ids].float().sum(dim=-1)
+            terms["turn_steps"] = -0.5 * touchdowns / self.step_dt * (self.turn_mode & ~self.turn_done).float()
         if self.cfg.steer_commands:
             # Drift: per-step sideways/yaw velocity swings with every step; average over ~one gait period
             # and reward tracking the command (1 cm/s and 0.05 rad/s scales).
@@ -951,6 +987,8 @@ class GomEnv(DirectRLEnv):
                 self.commands[env_ids[standing], 0] = 0
         self.draw_steering(env_ids)
         self.heading_mode[env_ids] = False
+        self.turn_mode[env_ids] = False
+        self.turn_done[env_ids] = False
         self.heading_target[env_ids] = 0
         self.drift_average[env_ids] = 0
         self.schedule_index[env_ids] = -1
