@@ -1,7 +1,7 @@
 """Exact nonlinear joint coordinates; use directly without reapplying linear mimic."""
 from pathlib import Path
 import argparse,json,math
-P=json.loads((Path(__file__).resolve().parents[1]/'snu_gom_description/config/belly_parameters.json').read_text(encoding='utf-8'))
+P=json.loads((Path(__file__).resolve().parents[2]/'config/v2_direct/belly_parameters.json').read_text(encoding='utf-8'))
 
 def solve(travel):
     h=P['h0']+travel;dr=P['RC']-P['R'];d=math.hypot(dr,h)
