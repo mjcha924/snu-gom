@@ -321,6 +321,9 @@ class GomEnvCfg(DirectRLEnvCfg):
     # The command shows the remaining heading error (3 x error, capped), the reward tracks the staircase.
     turn_style = "smooth"
     turn_step_deg = 45.0
+    # turn_angles_deg: training turn-by-angle draws pick one of these magnitudes (either direction), e.g.
+    # [15, 30, 45, 60, 75, 90]; None = uniform 20-100 deg.
+    turn_angles_deg = None
     turn_command_cap = 2.0
     # style_table: phase-binned leg joint angles (LEG_JOINTS order, gait clock phase) of a reference walk, e.g.
     # reports/style/v2_steer_b_walk.json (stage B: clean waddle before disturbance training made the knees and
@@ -793,6 +796,9 @@ class GomEnv(DirectRLEnv):
                 sub = ids[by_angle]
                 yaw, _ = self.torso_yaw_pitch()
                 angle = sign[by_angle] * math.radians(20.0) + sign[by_angle] * math.radians(80.0) * torch.rand(len(sub), device=self.device)
+                if self.cfg.turn_angles_deg:
+                    choices = torch.tensor([math.radians(a) for a in self.cfg.turn_angles_deg], device=self.device)
+                    angle = sign[by_angle] * choices[torch.randint(len(choices), (len(sub),), device=self.device)]
                 self.heading_target[sub] = yaw[sub] + angle
                 self.turn_mode[sub] = True
                 self.turn_start[sub] = yaw[sub]
