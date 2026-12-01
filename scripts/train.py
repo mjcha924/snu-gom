@@ -87,6 +87,8 @@ def main():
     parser.add_argument("--smooth-turns", action="store_true",
                         help="turn by angle along a min-jerk heading profile; penalise foot twist and yaw acceleration")
     parser.add_argument("--turn-step-penalty", type=float, default=0.5)
+    parser.add_argument("--turn-style", choices=["smooth", "quick"], default="smooth",
+                        help="smooth turns: slow min-jerk profile, or quick step turns (~0.35 s per 40 deg)")
     parser.add_argument("--push-interval", type=float, nargs=2, default=[2.5, 5.0], metavar=("LOW", "HIGH"))
     parser.add_argument("--turn-by-angle", action="store_true", help="steer: train turn-in-place by an angle, few steps, then settle")
     parser.add_argument("--drift-gated", action="store_true", help="steer: drift reward only while tracking the forward command")
@@ -187,6 +189,7 @@ def main():
         cfg.head_style = args.head_style
         cfg.head_controller = args.head_controller
         cfg.smooth_turns, cfg.turn_step_penalty = args.smooth_turns, args.turn_step_penalty
+        cfg.turn_style = args.turn_style
         cfg.push_interval_s = tuple(args.push_interval)
         cfg.push_recovery, cfg.push_max, cfg.push_recovery_s = args.push_recovery, args.push_max, args.push_recovery_s
         cfg.randomize = args.randomize
@@ -278,7 +281,8 @@ def main():
                             push_interval_s=list(cfg.push_interval_s))
         if cfg.smooth_turns:
             settings.update(smooth_turns=True, turn_step_penalty=cfg.turn_step_penalty, turn_peak_rate=cfg.turn_peak_rate,
-                            foot_twist_weight=cfg.foot_twist_weight, yaw_accel_weight=cfg.yaw_accel_weight)
+                            foot_twist_weight=cfg.foot_twist_weight, yaw_accel_weight=cfg.yaw_accel_weight,
+                            turn_style=cfg.turn_style, turn_command_cap=cfg.turn_command_cap)
         if cfg.lateral_hold:
             settings.update(lateral_hold=True, lateral_gain=cfg.lateral_gain, lateral_speed_cap=cfg.lateral_speed_cap)
         if args.task == "getup":
