@@ -1,0 +1,45 @@
+{
+  "result": "PASS",
+  "models": [
+    {
+      "model": "gom_direct_belly_preview.urdf",
+      "result": "PASS",
+      "joint_definitions_unchanged": true,
+      "joint_count": 29,
+      "belly_dofs": 1,
+      "independent_joints": 15,
+      "unique_meshes": 134,
+      "pose_tests": 8,
+      "max_com_accounting_error_m": 1.2004286453759505e-15,
+      "max_inertia_accounting_error_kg_m2": 5.117434254131581e-16,
+      "mass_kg": 1.2452036696719904,
+      "com_mm": [
+        7.996376130716045,
+        -0.04187016924025318,
+        52.33949173714228
+      ]
+    },
+    {
+      "model": "gom_direct_isaac_fixed_belly.urdf",
+      "result": "PASS",
+      "joint_definitions_unchanged": true,
+      "joint_count": 14,
+      "belly_dofs": 0,
+      "independent_joints": 14,
+      "unique_meshes": 112,
+      "pose_tests": 8,
+      "max_com_accounting_error_m": 2.6645352591003757e-15,
+      "max_inertia_accounting_error_kg_m2": 3.668940151690947e-16,
+      "mass_kg": 1.24520366967199,
+      "com_mm": [
+        7.996376130715677,
+        -0.04187016924020662,
+        52.33949173715003
+      ]
+    }
+  ],
+  "frame_valid_single_solid": true,
+  "thread_count": 16,
+  "no_metal_inserts": true,
+  "isaac_runtime_executed": false
+}

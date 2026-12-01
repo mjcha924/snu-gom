@@ -15,6 +15,9 @@ def main():
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--checkpoint", type=Path, required=True)
+    parser.add_argument("--allow-model-change", action="store_true",
+                        help="evaluate on the current robot model (SNU_GOM_MODEL) even if the policy was trained on another")
+    parser.add_argument("--allow-source-change", action="store_true", help="run on newer code (defaults must be unchanged)")
     parser.add_argument("--seconds", type=float, default=20.0)
     parser.add_argument("--episodes", type=int, default=1)
     parser.add_argument("--video", action="store_true")
@@ -45,8 +48,12 @@ def main():
         warp.config.kernel_cache_dir = str(ROOT / ".cache/warp")
         checkpoint = args.checkpoint.resolve()
         saved = json.loads((checkpoint.parent / "config.json").read_text())
-        if saved["model_hashes"] != MODEL["hashes"] or saved["source_hashes"] != source_hashes():
+        model_ok = saved["model_hashes"] == MODEL["hashes"] or args.allow_model_change
+        source_ok = saved["source_hashes"] == source_hashes() or args.allow_source_change
+        if not (model_ok and source_ok):
             raise ValueError("Saved model/source hash differs; playback cannot silently use edited defaults")
+        if saved["model_hashes"] != MODEL["hashes"]:
+            print(f"CROSS_MODEL: policy trained on {saved.get('versions', {}).get('model', '?')} evaluated on {MODEL['model_version']}", flush=True)
         cfg = GomEnvCfg()
         for key, value in saved["settings"].items():
             setattr(cfg, key, value)

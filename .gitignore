@@ -49,6 +49,11 @@ motion/examples/hardware_calibration.json
 # Latest supplied robot visuals are required for a self-contained clone.
 !snu_gom_description/meshes/*.stl
 !snu_gom_description/meshes/v2/*.stl
+!snu_gom_description/meshes/light/*.stl
+!snu_gom_description/meshes/direct/*.stl
+!snu_gom_description/meshes/equivalent/*.stl
+!snu_gom_description/meshes/cute/*.stl
+!snu_gom_description/meshes/belly/*.stl
 .cache/
 .upstream/
 .deps/

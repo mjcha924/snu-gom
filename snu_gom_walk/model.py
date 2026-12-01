@@ -16,6 +16,11 @@ ROOT = Path(__file__).resolve().parents[1]
 MODELS = {
     "v1": dict(urdf="snu_gom_description/urdf/snu_gom_preview_relative.urdf", config="snu_gom_description/config"),
     "v2": dict(urdf="snu_gom_description/urdf/snu_gom_v2_relative.urdf", config="snu_gom_description/config/v2"),
+    # v2_direct (2026-11-30 design package): same joints/motors as v2; printed torso frame with the boards
+    # mounted directly, 3S 1800 mAh battery, belly mechanism fixed at 0 mm (mass merged into base_link), cute paw
+    # (sole pad + rim hull) instead of the v2 paw shell. 1.245 kg. See snu_gom_description/docs/v2_direct/.
+    "v2_direct": dict(urdf="snu_gom_description/urdf/snu_gom_v2_direct_relative.urdf",
+                      config="snu_gom_description/config/v2_direct"),
 }
 MODEL_VERSION = os.environ.get("SNU_GOM_MODEL", "v2")
 if MODEL_VERSION not in MODELS:
@@ -30,7 +35,7 @@ LEG_JOINTS = [
 # Observed joints (policy interface): unchanged between v1 and v2.
 ALL_JOINTS = LEG_JOINTS + ["neck_yaw_joint", "neck_pitch_joint"]
 # v2 shoulders: held at their neutral target like the neck; not actions, not observed.
-ARM_JOINTS = ["left_shoulder_joint", "right_shoulder_joint"] if MODEL_VERSION == "v2" else []
+ARM_JOINTS = ["left_shoulder_joint", "right_shoulder_joint"] if MODEL_VERSION.startswith("v2") else []
 FOOT_LINKS = ["left_foot_link", "right_foot_link"]
 
 

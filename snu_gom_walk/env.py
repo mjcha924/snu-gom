@@ -81,6 +81,9 @@ def mesh_paw_urdf(rocker_radius=None, hip_pitch_shift=None, mesh_paws=True, neck
         neck_tag = "_neckroll"
     if not mesh_paws:
         replaced = 2
+    paw_visuals = [v for v in tree.getroot().iter("visual") if (v.get("name") or "").endswith("_paw_shell")]
+    if mesh_paws and not paw_visuals:  # v2_direct: the URDF already carries its paw sole pad box + rim hull meshes
+        mesh_paws, replaced = False, 2
     hulls = paw_hull_files(URDF, FOOT_LINKS, out_dir / f"paw_hulls{tag}", rocker_radius=rocker_radius) if mesh_paws else {}
     for link in tree.getroot().findall("link") if mesh_paws else []:
         if link.get("name") not in FOOT_LINKS:

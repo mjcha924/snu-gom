@@ -1,0 +1,84 @@
+{
+  "catalogue_size_LWH_mm": [
+    108,
+    35,
+    21
+  ],
+  "detailed_table_LWH_mm": [
+    107.5,
+    35,
+    20.5
+  ],
+  "mass_including_wire_and_connector_g": 146,
+  "pack_center_XYZ_mm": [
+    34,
+    4.18,
+    80
+  ],
+  "tolerance_envelope_XYZ_mm": [
+    22,
+    109,
+    36
+  ],
+  "lead_service_center_XYZ_mm": [
+    20.0,
+    74,
+    80
+  ],
+  "lead_service_size_XYZ_mm": [
+    22,
+    28,
+    26
+  ],
+  "source": "https://www.rcbank.co.kr/shop/goods/goods_view.php?goodsno=103383",
+  "physical_sample_measured": false,
+  "lead_length_known": false,
+  "results": [
+    {
+      "test": "catalogue_pack",
+      "hits": []
+    },
+    {
+      "test": "pack_plus_0p5_each_side",
+      "hits": []
+    },
+    {
+      "test": "lead_XT60_service_planning",
+      "hits": []
+    }
+  ],
+  "lead_transition_center_XYZ_mm": [
+    31,
+    61,
+    80
+  ],
+  "lead_transition_size_XYZ_mm": [
+    16,
+    8,
+    20
+  ],
+  "service_bay_iterations": [
+    {
+      "center_x_mm": 24.0,
+      "hits": [
+        {
+          "part": "old_90_TORSO_FRONT_ENVELOPE",
+          "overlap_mm3": 2.252662051613381
+        }
+      ]
+    },
+    {
+      "center_x_mm": 22.0,
+      "hits": [
+        {
+          "part": "old_90_TORSO_FRONT_ENVELOPE",
+          "overlap_mm3": 0.08264910177728557
+        }
+      ]
+    },
+    {
+      "center_x_mm": 20.0,
+      "hits": []
+    }
+  ]
+}
