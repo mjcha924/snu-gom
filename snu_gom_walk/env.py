@@ -277,6 +277,15 @@ class GomEnvCfg(DirectRLEnvCfg):
     # 5 s): the yaw command is 2 x the remaining heading error (capped at 1.2 rad/s), rewarded for closing the
     # error fast with few footsteps, and latched to 0 within 3 deg so the robot settles and stands still.
     turn_by_angle = False
+    # push_recovery: training only, push each robot every push_interval_s (uniform) by an instant torso
+    # velocity change of 0.1..push_max m/s in a random horizontal direction (replaces the +-0.15 m/s
+    # randomization push). For push_recovery_s afterwards, footstep-shaping terms (contact pattern, foot
+    # height/placement, pose, stand-still, step counts) are switched off so a standing robot may step to catch
+    # itself. The policy is not told about the push; it reacts to what the IMU and joints feel.
+    push_recovery = False
+    push_max = 0.45
+    push_interval_s = (2.5, 5.0)
+    push_recovery_s = 1.0
     # command_schedule: evaluation only, [[t_start, forward m/s, yaw rad/s or None = hold heading], ...].
     command_schedule = None
     lateral_hold = False
@@ -429,7 +438,8 @@ class GomEnv(DirectRLEnv):
             raise ValueError("paw_collision must be 'box' or 'mesh'")
         self.randomizing = cfg.randomize and (not cfg.evaluation or cfg.randomize_in_evaluation)
         if self.randomizing:
-            cfg.events = randomization_events(hardware=hardware_limits is not None, pushes=cfg.randomize_disturbances)
+            cfg.events = randomization_events(hardware=hardware_limits is not None,
+                                              pushes=cfg.randomize_disturbances and not cfg.push_recovery)
         super().__init__(cfg, render_mode, **kwargs)
         self.leg_effort_limits = torch.tensor(self.leg_effort_limits, device=self.device)
         speeds = getattr(cfg.robot.actuators.get("legs"), "velocity_limit_sim", None)
@@ -507,6 +517,8 @@ class GomEnv(DirectRLEnv):
         self.arm_offsets = torch.zeros(self.num_envs, len(self.arm_ids), device=self.device)
         self.last_raw_actions = torch.zeros(self.num_envs, 10, device=self.device)
         self.delay_mask = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
+        self.push_countdown = torch.zeros(self.num_envs, device=self.device)
+        self.since_push = torch.full((self.num_envs,), 1e3, device=self.device)
 
     def _override_paw_mass(self, paw_mass):
         if not 0.005 <= paw_mass <= 0.2:
@@ -593,6 +605,8 @@ class GomEnv(DirectRLEnv):
                     stop = torch.rand(len(ids), device=self.device) < self.cfg.stop_probability
                     self.commands[ids, 0] = torch.where(stop, torch.zeros_like(speed), speed)
                     self.draw_steering(ids)
+        if self.cfg.push_recovery and not self.cfg.evaluation:
+            self.apply_pushes()
         if self.cfg.steer_commands:
             if self.cfg.evaluation:
                 self.apply_schedule()
@@ -617,6 +631,23 @@ class GomEnv(DirectRLEnv):
             self.commands[:, 1] = (-self.cfg.lateral_gain * offset).clamp(-cap, cap) * (self.commands[:, 0] > 0.005)
         if self.cfg.head_stabilization:
             self.targets[:, self.neck_ids] = self.head_targets()
+
+    def apply_pushes(self):
+        """push_recovery: kick robots whose countdown ran out (instant horizontal torso velocity change)."""
+        self.since_push += self.step_dt
+        self.push_countdown -= self.step_dt
+        ids = (self.push_countdown <= 0).nonzero(as_tuple=False).squeeze(-1)
+        if len(ids) == 0:
+            return
+        low, high = self.cfg.push_interval_s
+        self.push_countdown[ids] = low + (high - low) * torch.rand(len(ids), device=self.device)
+        angle = 2 * math.pi * torch.rand(len(ids), device=self.device)
+        size = 0.1 + (self.cfg.push_max - 0.1) * torch.rand(len(ids), device=self.device)
+        velocity = self.robot.data.root_vel_w[ids].clone()
+        velocity[:, 0] += size * angle.cos()
+        velocity[:, 1] += size * angle.sin()
+        self.robot.write_root_velocity_to_sim(velocity, ids)
+        self.since_push[ids] = 0
 
     def stepping(self):
         """Robots that should step: walking, or (steer_commands) turning in place."""
@@ -957,6 +988,12 @@ class GomEnv(DirectRLEnv):
                               + torch.exp(-(drift_error[:, 1] / 0.05).square()))
             if self.cfg.drift_gated:
                 terms["drift"] = terms["drift"] * torch.exp(-((velocity[:, 0] - self.commands[:, 0]) / 0.05).square())
+        if self.cfg.push_recovery:
+            settled = (self.since_push >= self.cfg.push_recovery_s).float()
+            for name in ("contact", "clearance", "stride", "pose", "stand_still", "unloading", "air_time",
+                         "single_support", "turn_steps"):
+                if name in terms:
+                    terms[name] = terms[name] * settled
         reward = sum(terms.values()) * self.step_dt - self.reset_terminated.float()
         self.episode_returns += reward
         self.last_metrics = {
@@ -1015,4 +1052,7 @@ class GomEnv(DirectRLEnv):
         if self.randomizing:
             self.delay_mask[env_ids] = torch.rand(len(env_ids), device=self.device) < 0.5
         self.command_timer[env_ids] = 0
+        self.since_push[env_ids] = 1e3
+        low, high = self.cfg.push_interval_s
+        self.push_countdown[env_ids] = low + (high - low) * torch.rand(len(env_ids), device=self.device)
         self.episode_returns[env_ids] = 0
