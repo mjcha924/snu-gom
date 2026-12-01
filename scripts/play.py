@@ -1,6 +1,7 @@
 """Evaluate a saved policy and optionally render a headless checkpoint video."""
 
 import argparse
+import math
 import json
 from pathlib import Path
 
@@ -20,6 +21,7 @@ def main():
     parser.add_argument("--stop-at", type=float)
     parser.add_argument("--scene", choices=["flat", "home"])
     parser.add_argument("--schedule", help='steer_commands policies: JSON [[t_start, forward, yaw or null = hold heading], ...]')
+    parser.add_argument("--heading-trim", type=float, default=0.0, help="steer policies: degrees added to the held heading")
     parser.add_argument("--tag", default="", help="suffix for the review folder name")
     AppLauncher.add_app_launcher_args(parser)
     args = parser.parse_args()
@@ -51,6 +53,7 @@ def main():
         cfg.evaluation = True
         if args.schedule:
             cfg.command_schedule = json.loads(args.schedule)
+        cfg.heading_trim = math.radians(args.heading_trim)
         if args.scene:
             cfg.scene_layout = args.scene
         cfg.scene.num_envs = 1

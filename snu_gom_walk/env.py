@@ -257,6 +257,11 @@ class GomEnvCfg(DirectRLEnvCfg):
     steer_commands = False
     steer_heading_gain = 1.0
     steer_rate_cap = 0.4
+    # drift reward: weight and sideways scale (m/s) of the gait-averaged sideways velocity term.
+    drift_weight = 1.0
+    drift_lateral_scale = 0.01
+    # heading_trim: evaluation, rad added to the held heading (steering trim against a systematic crab).
+    heading_trim = 0.0
     # command_schedule: evaluation only, [[t_start, forward m/s, yaw rad/s or None = hold heading], ...].
     command_schedule = None
     lateral_hold = False
@@ -624,21 +629,21 @@ class GomEnv(DirectRLEnv):
     def apply_schedule(self):
         t = self.episode_length_buf * self.step_dt
         schedule = self.cfg.command_schedule or [[0.0, self.cfg.speed, None]]
-        starts = torch.tensor([row[0] for row in schedule], device=self.device)
+        starts = torch.tensor([float(row[0]) for row in schedule], device=self.device)
         index = (t[:, None] >= starts[None]).sum(dim=-1).clamp_min(1) - 1
         changed = index != self.schedule_index
         if not changed.any():
             return
         self.schedule_index = index
-        forward = torch.tensor([row[1] for row in schedule], device=self.device)[index]
-        rate = torch.tensor([0.0 if row[2] is None else row[2] for row in schedule], device=self.device)[index]
+        forward = torch.tensor([float(row[1]) for row in schedule], device=self.device)[index]
+        rate = torch.tensor([0.0 if row[2] is None else float(row[2]) for row in schedule], device=self.device)[index]
         holding = torch.tensor([row[2] is None for row in schedule], device=self.device)[index]
         yaw, _ = self.torso_yaw_pitch()
         yaw = torch.where(t < 1e-6, torch.zeros_like(yaw), yaw)  # spawn heading at the first step
         self.commands[changed, 0] = forward[changed]
         self.commands[changed, 1] = 0
         self.commands[changed, 2] = rate[changed]
-        self.heading_target[changed] = yaw[changed]
+        self.heading_target[changed] = yaw[changed] + self.cfg.heading_trim
         self.heading_mode[changed] = holding[changed]
 
     def draw_steering(self, ids):
@@ -888,7 +893,7 @@ class GomEnv(DirectRLEnv):
             current = torch.stack((velocity[:, 1], angular[:, 2]), dim=-1)
             self.drift_average += (self.step_dt / self.cfg.gait_period) * (current - self.drift_average)
             drift_error = self.drift_average - self.commands[:, 1:]
-            terms["drift"] = (torch.exp(-(drift_error[:, 0] / 0.01).square())
+            terms["drift"] = (self.cfg.drift_weight * torch.exp(-(drift_error[:, 0] / self.cfg.drift_lateral_scale).square())
                               + torch.exp(-(drift_error[:, 1] / 0.05).square()))
         reward = sum(terms.values()) * self.step_dt - self.reset_terminated.float()
         self.episode_returns += reward

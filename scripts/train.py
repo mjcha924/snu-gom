@@ -76,6 +76,8 @@ def main():
     parser.add_argument("--heading-hold", action="store_true", help="yaw-rate command from heading error (stops veering)")
     parser.add_argument("--heading-gain", type=float, default=1.5)
     parser.add_argument("--steer-commands", action="store_true", help="train walking, turning while walking, turning in place and heading hold together")
+    parser.add_argument("--drift-weight", type=float, default=1.0, help="steer: weight of the averaged sideways-velocity reward")
+    parser.add_argument("--drift-lateral-scale", type=float, default=0.01, help="steer: sideways drift scale (m/s)")
     parser.add_argument("--omni-commands", action="store_true", help="random sideways speed and yaw rate commands while walking")
     parser.add_argument("--lateral-hold", action="store_true", help="sideways velocity command from sideways offset (stops crabbing)")
     parser.add_argument("--heading-rate-cap", type=float, default=0.4, help="rad/s")
@@ -165,6 +167,7 @@ def main():
         cfg.lateral_hold = args.lateral_hold
         cfg.omni_commands = args.omni_commands
         cfg.steer_commands = args.steer_commands
+        cfg.drift_weight, cfg.drift_lateral_scale = args.drift_weight, args.drift_lateral_scale
         cfg.randomize = args.randomize
         cfg.randomize_disturbances = not args.randomize_physics_only
         if args.carpet:
@@ -237,6 +240,8 @@ def main():
             settings["omni_commands"] = True
         if cfg.steer_commands:
             settings.update(steer_commands=True, steer_heading_gain=cfg.steer_heading_gain, steer_rate_cap=cfg.steer_rate_cap)
+            if cfg.drift_weight != 1.0 or cfg.drift_lateral_scale != 0.01:
+                settings.update(drift_weight=cfg.drift_weight, drift_lateral_scale=cfg.drift_lateral_scale)
         if cfg.lateral_hold:
             settings.update(lateral_hold=True, lateral_gain=cfg.lateral_gain, lateral_speed_cap=cfg.lateral_speed_cap)
         if args.task == "getup":
