@@ -324,6 +324,9 @@ class GomEnvCfg(DirectRLEnvCfg):
     # turn_angles_deg: training turn-by-angle draws pick one of these magnitudes (either direction), e.g.
     # [15, 30, 45, 60, 75, 90]; None = uniform 20-100 deg.
     turn_angles_deg = None
+    # turn_angle_range: continuous magnitude range (deg) for turn-by-angle draws; with turn_angles_deg too, half
+    # the draws are discrete and half continuous (any angle for HRI, with practice at the common increments).
+    turn_angle_range = (20.0, 100.0)
     turn_command_cap = 2.0
     # style_table: phase-binned leg joint angles (LEG_JOINTS order, gait clock phase) of a reference walk, e.g.
     # reports/style/v2_steer_b_walk.json (stage B: clean waddle before disturbance training made the knees and
@@ -795,10 +798,14 @@ class GomEnv(DirectRLEnv):
             if by_angle.any():
                 sub = ids[by_angle]
                 yaw, _ = self.torso_yaw_pitch()
-                angle = sign[by_angle] * math.radians(20.0) + sign[by_angle] * math.radians(80.0) * torch.rand(len(sub), device=self.device)
+                low, high = (math.radians(a) for a in self.cfg.turn_angle_range)
+                angle = sign[by_angle] * (low + (high - low) * torch.rand(len(sub), device=self.device))
                 if self.cfg.turn_angles_deg:
                     choices = torch.tensor([math.radians(a) for a in self.cfg.turn_angles_deg], device=self.device)
-                    angle = sign[by_angle] * choices[torch.randint(len(choices), (len(sub),), device=self.device)]
+                    discrete = sign[by_angle] * choices[torch.randint(len(choices), (len(sub),), device=self.device)]
+                    mixed = tuple(self.cfg.turn_angle_range) != (20.0, 100.0)
+                    pick = torch.rand(len(sub), device=self.device) < 0.5 if mixed else torch.ones(len(sub), dtype=torch.bool, device=self.device)
+                    angle = torch.where(pick, discrete, angle)
                 self.heading_target[sub] = yaw[sub] + angle
                 self.turn_mode[sub] = True
                 self.turn_start[sub] = yaw[sub]

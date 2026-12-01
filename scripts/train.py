@@ -90,6 +90,8 @@ def main():
     parser.add_argument("--turn-step-penalty", type=float, default=0.5)
     parser.add_argument("--foot-twist-weight", type=float, default=1.0)
     parser.add_argument("--turn-angles", type=float, nargs="+", help="turn-by-angle training magnitudes (deg)")
+    parser.add_argument("--turn-angle-range", type=float, nargs=2, default=[20.0, 100.0], metavar=("LOW", "HIGH"),
+                        help="continuous turn-by-angle magnitudes (deg); with --turn-angles, half the draws each")
     parser.add_argument("--turn-style", choices=["smooth", "quick", "steps"], default="smooth",
                         help="smooth turns: slow min-jerk profile, or quick step turns (~0.35 s per 40 deg)")
     parser.add_argument("--push-interval", type=float, nargs=2, default=[2.5, 5.0], metavar=("LOW", "HIGH"))
@@ -197,6 +199,7 @@ def main():
         cfg.turn_style = args.turn_style
         cfg.foot_twist_weight = args.foot_twist_weight
         cfg.turn_angles_deg = args.turn_angles
+        cfg.turn_angle_range = tuple(args.turn_angle_range)
         if args.style_reference:
             style = json.loads(args.style_reference.read_text())
             if style["joints"] != LEG_JOINTS or abs(style["gait_period"] - cfg.gait_period) > 1e-6:
@@ -299,7 +302,8 @@ def main():
             settings.update(smooth_turns=True, turn_step_penalty=cfg.turn_step_penalty, turn_peak_rate=cfg.turn_peak_rate,
                             foot_twist_weight=cfg.foot_twist_weight, yaw_accel_weight=cfg.yaw_accel_weight,
                             turn_style=cfg.turn_style, turn_command_cap=cfg.turn_command_cap,
-                            turn_step_deg=cfg.turn_step_deg, turn_angles_deg=cfg.turn_angles_deg)
+                            turn_step_deg=cfg.turn_step_deg, turn_angles_deg=cfg.turn_angles_deg,
+                            turn_angle_range=list(cfg.turn_angle_range))
         if cfg.lateral_hold:
             settings.update(lateral_hold=True, lateral_gain=cfg.lateral_gain, lateral_speed_cap=cfg.lateral_speed_cap)
         if args.task == "getup":
