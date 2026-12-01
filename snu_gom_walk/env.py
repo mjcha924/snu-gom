@@ -314,6 +314,15 @@ class GomEnvCfg(DirectRLEnvCfg):
     # yaw-acceleration penalty while turning by an angle.
     turn_style = "smooth"
     turn_command_cap = 2.0
+    # style_table: phase-binned leg joint angles (LEG_JOINTS order, gait clock phase) of a reference walk, e.g.
+    # reports/style/v2_steer_b_walk.json (stage B: clean waddle before disturbance training made the knees and
+    # ankles pump and the steps shuffle). Reward style_weight x exp(-mean squared joint error / style_sigma^2)
+    # while walking straight near the nominal speed (forward command >= 0.08 m/s, |yaw command| < 0.15 rad/s,
+    # not recovering from a push). Like BD-X's reference-motion style term, on top of the task rewards.
+    style_table = None
+    style_weight = 3.0
+    style_sigma = 0.2
+    style_source = None
     # command_schedule: evaluation only, [[t_start, forward m/s, yaw rad/s or None = hold heading], ...].
     command_schedule = None
     lateral_hold = False
@@ -1109,6 +1118,14 @@ class GomEnv(DirectRLEnv):
                               + torch.exp(-(drift_error[:, 1] / 0.05).square()))
             if self.cfg.drift_gated:
                 terms["drift"] = terms["drift"] * torch.exp(-((velocity[:, 0] - self.commands[:, 0]) / 0.05).square())
+        if self.cfg.style_table is not None:
+            table = torch.as_tensor(self.cfg.style_table, device=self.device, dtype=torch.float32)
+            index = (self.phase() * len(table)).long().clamp(0, len(table) - 1)
+            error = (self.robot.data.joint_pos[:, self.leg_ids] - table[index]).square().mean(dim=-1)
+            straight = (self.commands[:, 0] >= 0.08) & (self.commands[:, 2].abs() < 0.15) & self.stepping()
+            if self.cfg.push_recovery:
+                straight &= self.since_push >= self.cfg.push_recovery_s
+            terms["style"] = self.cfg.style_weight * torch.exp(-error / self.cfg.style_sigma**2) * straight.float()
         if self.cfg.push_recovery:
             settled = (self.since_push >= self.cfg.push_recovery_s).float()
             for name in ("contact", "clearance", "stride", "pose", "stand_still", "unloading", "air_time",

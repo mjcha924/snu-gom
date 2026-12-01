@@ -90,6 +90,8 @@ def main():
     parser.add_argument("--turn-style", choices=["smooth", "quick"], default="smooth",
                         help="smooth turns: slow min-jerk profile, or quick step turns (~0.35 s per 40 deg)")
     parser.add_argument("--push-interval", type=float, nargs=2, default=[2.5, 5.0], metavar=("LOW", "HIGH"))
+    parser.add_argument("--style-reference", type=Path, help="phase-binned reference walk JSON (reports/style/...)")
+    parser.add_argument("--style-weight", type=float, default=3.0)
     parser.add_argument("--turn-by-angle", action="store_true", help="steer: train turn-in-place by an angle, few steps, then settle")
     parser.add_argument("--drift-gated", action="store_true", help="steer: drift reward only while tracking the forward command")
     parser.add_argument("--tracking-tolerance", type=float, help="velocity tracking scale in m/s (default 0.1 with step rewards)")
@@ -190,6 +192,11 @@ def main():
         cfg.head_controller = args.head_controller
         cfg.smooth_turns, cfg.turn_step_penalty = args.smooth_turns, args.turn_step_penalty
         cfg.turn_style = args.turn_style
+        if args.style_reference:
+            style = json.loads(args.style_reference.read_text())
+            if style["joints"] != LEG_JOINTS or abs(style["gait_period"] - cfg.gait_period) > 1e-6:
+                parser.error("--style-reference joints/gait period do not match this run")
+            cfg.style_table, cfg.style_weight = style["table"], args.style_weight
         cfg.push_interval_s = tuple(args.push_interval)
         cfg.push_recovery, cfg.push_max, cfg.push_recovery_s = args.push_recovery, args.push_max, args.push_recovery_s
         cfg.randomize = args.randomize
@@ -279,6 +286,9 @@ def main():
         if cfg.push_recovery:
             settings.update(push_recovery=True, push_max=cfg.push_max, push_recovery_s=cfg.push_recovery_s,
                             push_interval_s=list(cfg.push_interval_s))
+        if cfg.style_table is not None:
+            settings.update(style_table=cfg.style_table, style_weight=cfg.style_weight, style_sigma=cfg.style_sigma,
+                            style_source=str(args.style_reference))
         if cfg.smooth_turns:
             settings.update(smooth_turns=True, turn_step_penalty=cfg.turn_step_penalty, turn_peak_rate=cfg.turn_peak_rate,
                             foot_twist_weight=cfg.foot_twist_weight, yaw_accel_weight=cfg.yaw_accel_weight,
