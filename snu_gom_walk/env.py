@@ -231,6 +231,12 @@ class GomEnvCfg(DirectRLEnvCfg):
     # head_stabilization: the neck (yaw + pitch; no roll joint) counters torso pitch and heading wobble
     # around a ~1 s smoothed heading, so the head looks steady. Scripted, not a policy action.
     head_stabilization = False
+    # head_style (with head_stabilization, neck yaw + pitch only): "stabilize" keeps the gaze steady;
+    # "waddle" adds a glance toward the side the body leans onto (head_waddle_yaw x torso roll) and a small
+    # nod (head_nod_deg) on every footstep while stepping. Pitch and yaw cannot cancel torso roll.
+    head_style = "stabilize"
+    head_waddle_yaw = 0.8
+    head_nod_deg = 4.0
     # command_resample_s: during training, every this many seconds each robot gets a new forward command:
     # 0 (stop) with stop_probability, else uniform in [0.04, speed]. None keeps one command per episode.
     command_resample_s = None
@@ -707,6 +713,13 @@ class GomEnv(DirectRLEnv):
         parts = [-wrap(yaw - self.heading_ref), -pitch]
         if self.cfg.steer_commands:  # cancel the 1 s smoothing lag and look ~0.3 s into the turn
             parts[0] = parts[0] + 1.3 * self.commands[:, 2]
+        if self.cfg.head_style == "waddle":
+            gravity = self.robot.data.projected_gravity_b
+            roll = torch.atan2(-gravity[:, 1], -gravity[:, 2])  # + = leaning onto the left side
+            stepping = self.stepping().float()
+            nod = math.radians(self.cfg.head_nod_deg) * 0.5 * (1 - torch.cos(4 * math.pi * self.phase()))
+            parts[0] = parts[0] + self.cfg.head_waddle_yaw * roll * stepping
+            parts[1] = parts[1] + nod * stepping  # + = nose down (same sign as torso pitch)
         if self.cfg.neck_roll:
             gravity = self.robot.data.projected_gravity_b
             parts.append(-torch.atan2(-gravity[:, 1], -gravity[:, 2]))  # cancel torso roll
