@@ -324,6 +324,10 @@ class GomEnvCfg(DirectRLEnvCfg):
     # The command shows the remaining heading error (3 x error, capped), the reward tracks the staircase.
     turn_style = "smooth"
     turn_step_deg = 45.0
+    # turn_settle_deg ("steps"): once the staircase has finished, the turn counts as done within this heading
+    # error. A 3 deg deadband kept the command above the stepping threshold (0.05 rad/s at 3 x error) for
+    # ~1-3 deg residuals, so the robot shuffled extra corrective steps after reaching the target.
+    turn_settle_deg = 3.0
     # turn_angles_deg: training turn-by-angle draws pick one of these magnitudes (either direction), e.g.
     # [15, 30, 45, 60, 75, 90]; None = uniform 20-100 deg.
     turn_angles_deg = None
@@ -691,7 +695,7 @@ class GomEnv(DirectRLEnv):
                 reference_error = torch.remainder(reference - yaw + math.pi, 2 * math.pi) - math.pi
                 self.turn_reference_error = reference_error
                 finished = cumulative(k) >= size - 1e-4
-                self.turn_done |= self.turn_mode & finished & (error.abs() < math.radians(3.0))
+                self.turn_done |= self.turn_mode & finished & (error.abs() < math.radians(self.cfg.turn_settle_deg))
                 cap = self.cfg.turn_command_cap
                 turn = torch.where(self.turn_done, torch.zeros_like(error), (3.0 * error).clamp(-cap, cap))
                 self.commands[:, 2] = torch.where(self.turn_mode, turn, self.commands[:, 2])

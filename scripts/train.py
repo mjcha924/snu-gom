@@ -92,6 +92,8 @@ def main():
     parser.add_argument("--turn-angles", type=float, nargs="+", help="turn-by-angle training magnitudes (deg)")
     parser.add_argument("--turn-angle-range", type=float, nargs=2, default=[20.0, 100.0], metavar=("LOW", "HIGH"),
                         help="continuous turn-by-angle magnitudes (deg); with --turn-angles, half the draws each")
+    parser.add_argument("--turn-settle-deg", type=float, default=3.0,
+                        help="step turns: heading error (deg) at which a finished turn counts as done and stepping stops")
     parser.add_argument("--turn-style", choices=["smooth", "quick", "steps"], default="smooth",
                         help="smooth turns: slow min-jerk profile, or quick step turns (~0.35 s per 40 deg)")
     parser.add_argument("--push-interval", type=float, nargs=2, default=[2.5, 5.0], metavar=("LOW", "HIGH"))
@@ -199,6 +201,7 @@ def main():
         cfg.head_controller = args.head_controller
         cfg.smooth_turns, cfg.turn_step_penalty = args.smooth_turns, args.turn_step_penalty
         cfg.turn_style = args.turn_style
+        cfg.turn_settle_deg = args.turn_settle_deg
         cfg.foot_twist_weight = args.foot_twist_weight
         cfg.turn_angles_deg = args.turn_angles
         cfg.turn_angle_range = tuple(args.turn_angle_range)
@@ -306,6 +309,8 @@ def main():
                             turn_style=cfg.turn_style, turn_command_cap=cfg.turn_command_cap,
                             turn_step_deg=cfg.turn_step_deg, turn_angles_deg=cfg.turn_angles_deg,
                             turn_angle_range=list(cfg.turn_angle_range))
+        if cfg.turn_settle_deg != 3.0:
+            settings["turn_settle_deg"] = cfg.turn_settle_deg
         if cfg.lateral_hold:
             settings.update(lateral_hold=True, lateral_gain=cfg.lateral_gain, lateral_speed_cap=cfg.lateral_speed_cap)
         if args.task == "getup":
