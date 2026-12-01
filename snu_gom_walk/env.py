@@ -278,6 +278,9 @@ class GomEnvCfg(DirectRLEnvCfg):
     bam_parameters = None
     bam_voltage = None
     bam_kp = None
+    # bam_kp_range: (low, high) firmware P gain sampled per robot at reset while randomizing (training);
+    # None keeps bam_kp everywhere. Evaluation uses bam_kp unless randomize_in_evaluation.
+    bam_kp_range = None
     sim = sim_utils.SimulationCfg(
         dt=0.002,
         render_interval=10,
@@ -369,6 +372,7 @@ class GomEnv(DirectRLEnv):
             sag = (0.9, 1.05) if cfg.randomize and (not cfg.evaluation or cfg.randomize_in_evaluation) else (1.0, 1.0)
             hardware_limits = configure_hardware_actuators(
                 cfg, MODEL, joints + ARM_JOINTS, cfg.bam_parameters, cfg.bam_voltage, cfg.bam_kp, voltage_range=sag,
+                kp_range=tuple(cfg.bam_kp_range) if cfg.bam_kp_range and sag != (1.0, 1.0) else None,
             )
         elif cfg.actuator_model == "bam-xl330-m1":
             from .bam_actuator import configure_bam_actuators

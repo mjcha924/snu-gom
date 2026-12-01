@@ -60,6 +60,8 @@ def add_bam_arguments(parser):
     parser.add_argument("--bam-profile", type=Path)
     parser.add_argument("--bam-voltage", type=float)
     parser.add_argument("--bam-kp", type=float)
+    parser.add_argument("--bam-kp-range", type=float, nargs=2, metavar=("LOW", "HIGH"),
+                        help="hardware + --randomize: firmware P gain sampled per robot at reset (training)")
 
 
 def bam_settings(args):
@@ -74,10 +76,18 @@ def bam_settings(args):
     validate_operating_point(args.bam_voltage, args.bam_kp)
     if args.bam_profile is None:
         raise ValueError("Fetch a pinned profile and provide --bam-profile")
-    return {
+    settings = {
         "actuator_model": args.actuator_model, "bam_parameters": load_profile(args.bam_profile),
         "bam_voltage": args.bam_voltage, "bam_kp": args.bam_kp,
     }
+    if getattr(args, "bam_kp_range", None):
+        low, high = args.bam_kp_range
+        validate_operating_point(args.bam_voltage, low)
+        validate_operating_point(args.bam_voltage, high)
+        if low > high or args.actuator_model != "hardware":
+            raise ValueError("--bam-kp-range needs LOW <= HIGH and --actuator-model hardware")
+        settings["bam_kp_range"] = [low, high]
+    return settings
 
 
 def provenance():
