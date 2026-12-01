@@ -84,10 +84,12 @@ def main():
                              "--push-recovery-s after each push (replaces the +-0.15 m/s randomization push)")
     parser.add_argument("--push-max", type=float, default=0.45)
     parser.add_argument("--push-recovery-s", type=float, default=1.0)
+    parser.add_argument("--push-walk-max", type=float, help="largest push while walking/turning (default --push-max)")
     parser.add_argument("--smooth-turns", action="store_true",
                         help="turn by angle along a min-jerk heading profile; penalise foot twist and yaw acceleration")
     parser.add_argument("--turn-step-penalty", type=float, default=0.5)
-    parser.add_argument("--turn-style", choices=["smooth", "quick"], default="smooth",
+    parser.add_argument("--foot-twist-weight", type=float, default=1.0)
+    parser.add_argument("--turn-style", choices=["smooth", "quick", "steps"], default="smooth",
                         help="smooth turns: slow min-jerk profile, or quick step turns (~0.35 s per 40 deg)")
     parser.add_argument("--push-interval", type=float, nargs=2, default=[2.5, 5.0], metavar=("LOW", "HIGH"))
     parser.add_argument("--style-reference", type=Path, help="phase-binned reference walk JSON (reports/style/...)")
@@ -192,6 +194,7 @@ def main():
         cfg.head_controller = args.head_controller
         cfg.smooth_turns, cfg.turn_step_penalty = args.smooth_turns, args.turn_step_penalty
         cfg.turn_style = args.turn_style
+        cfg.foot_twist_weight = args.foot_twist_weight
         if args.style_reference:
             style = json.loads(args.style_reference.read_text())
             if style["joints"] != LEG_JOINTS or abs(style["gait_period"] - cfg.gait_period) > 1e-6:
@@ -199,6 +202,7 @@ def main():
             cfg.style_table, cfg.style_weight = style["table"], args.style_weight
         cfg.push_interval_s = tuple(args.push_interval)
         cfg.push_recovery, cfg.push_max, cfg.push_recovery_s = args.push_recovery, args.push_max, args.push_recovery_s
+        cfg.push_walk_max = args.push_walk_max
         cfg.randomize = args.randomize
         cfg.randomize_disturbances = not args.randomize_physics_only
         if args.carpet:
@@ -285,14 +289,15 @@ def main():
             settings["head_controller"] = cfg.head_controller
         if cfg.push_recovery:
             settings.update(push_recovery=True, push_max=cfg.push_max, push_recovery_s=cfg.push_recovery_s,
-                            push_interval_s=list(cfg.push_interval_s))
+                            push_interval_s=list(cfg.push_interval_s), push_walk_max=cfg.push_walk_max)
         if cfg.style_table is not None:
             settings.update(style_table=cfg.style_table, style_weight=cfg.style_weight, style_sigma=cfg.style_sigma,
                             style_source=str(args.style_reference))
         if cfg.smooth_turns:
             settings.update(smooth_turns=True, turn_step_penalty=cfg.turn_step_penalty, turn_peak_rate=cfg.turn_peak_rate,
                             foot_twist_weight=cfg.foot_twist_weight, yaw_accel_weight=cfg.yaw_accel_weight,
-                            turn_style=cfg.turn_style, turn_command_cap=cfg.turn_command_cap)
+                            turn_style=cfg.turn_style, turn_command_cap=cfg.turn_command_cap,
+                            turn_step_deg=cfg.turn_step_deg)
         if cfg.lateral_hold:
             settings.update(lateral_hold=True, lateral_gain=cfg.lateral_gain, lateral_speed_cap=cfg.lateral_speed_cap)
         if args.task == "getup":

@@ -297,6 +297,9 @@ class GomEnvCfg(DirectRLEnvCfg):
     push_max = 0.45
     push_interval_s = (2.5, 5.0)
     push_recovery_s = 1.0
+    # push_walk_max: largest push (m/s) while walking or turning; None = push_max. Strong pushes while walking
+    # made the gait shuffle and pump the knees; standing push robustness is the goal.
+    push_walk_max = None
     # smooth_turns (with turn_by_angle): follow a minimum-jerk heading profile (peak turn_peak_rate rad/s, at
     # least 0.6 s) instead of a 2 x error step that let the policy snap round in 3 rad/s bursts while twisting
     # on planted feet. Yaw command = profile rate + 2 x profile error; rewarded for tracking the profile.
@@ -312,7 +315,12 @@ class GomEnvCfg(DirectRLEnvCfg):
     # torso up to ~30 deg over the planted foot: 30 deg in one step, 90 deg in 2-3), + 0.15 s; yaw command
     # capped at turn_command_cap; the gait clock is aligned so the foot on the turning side lifts first; no
     # yaw-acceleration penalty while turning by an angle.
+    # "steps": a staircase tied to the footsteps: during each swing window (half a gait period, starting with the
+    # turning-side foot) the torso turns up to 30 deg on the first step (hip yaw limit from a square stance)
+    # and up to turn_step_deg on later steps, holding still in between (30 deg = 1 step, 60 = 2, 90 = 3).
+    # The command shows the remaining heading error (3 x error, capped), the reward tracks the staircase.
     turn_style = "smooth"
+    turn_step_deg = 45.0
     turn_command_cap = 2.0
     # style_table: phase-binned leg joint angles (LEG_JOINTS order, gait clock phase) of a reference walk, e.g.
     # reports/style/v2_steer_b_walk.json (stage B: clean waddle before disturbance training made the knees and
@@ -660,7 +668,26 @@ class GomEnv(DirectRLEnv):
             cap = self.cfg.steer_rate_cap
             hold = (self.cfg.steer_heading_gain * error).clamp(-cap, cap)
             self.commands[:, 2] = torch.where(self.heading_mode, hold, self.commands[:, 2])
-            if self.turn_mode.any() and self.cfg.smooth_turns:
+            if self.turn_mode.any() and self.cfg.smooth_turns and self.cfg.turn_style == "steps":
+                self.turn_elapsed += self.step_dt
+                total = torch.remainder(self.heading_target - self.turn_start + math.pi, 2 * math.pi) - math.pi
+                size, first, later = total.abs(), math.radians(30.0), math.radians(self.cfg.turn_step_deg)
+                window = (self.turn_elapsed - 0.02 * self.cfg.gait_period) / (0.5 * self.cfg.gait_period)
+                k = window.floor().clamp_min(0)
+                cumulative = lambda n: torch.where(n < 1, torch.zeros_like(size), torch.minimum(size, first + later * (n - 1)))
+                frac = (window - window.floor()).clamp(0, 1) * (window >= 0).float()
+                smooth = 10 * frac**3 - 15 * frac**4 + 6 * frac**5
+                done_angle = cumulative(k) + (cumulative(k + 1) - cumulative(k)) * smooth
+                reference = self.turn_start + torch.sign(total) * done_angle
+                reference_error = torch.remainder(reference - yaw + math.pi, 2 * math.pi) - math.pi
+                self.turn_reference_error = reference_error
+                finished = cumulative(k) >= size - 1e-4
+                self.turn_done |= self.turn_mode & finished & (error.abs() < math.radians(3.0))
+                cap = self.cfg.turn_command_cap
+                turn = torch.where(self.turn_done, torch.zeros_like(error), (3.0 * error).clamp(-cap, cap))
+                self.commands[:, 2] = torch.where(self.turn_mode, turn, self.commands[:, 2])
+                self.turn_error = error
+            elif self.turn_mode.any() and self.cfg.smooth_turns:
                 self.turn_elapsed += self.step_dt
                 total = torch.remainder(self.heading_target - self.turn_start + math.pi, 2 * math.pi) - math.pi
                 if self.cfg.turn_style == "quick":
@@ -699,7 +726,7 @@ class GomEnv(DirectRLEnv):
 
     def align_turn_phase(self, ids, angle):
         """turn_style="quick": put the gait clock just before the turning-side foot's swing (left 0.10, right 0.60)."""
-        if not (self.cfg.smooth_turns and self.cfg.turn_style == "quick") or len(ids) == 0:
+        if not (self.cfg.smooth_turns and self.cfg.turn_style in ("quick", "steps")) or len(ids) == 0:
             return
         now = self.episode_length_buf[ids] * self.step_dt / self.cfg.gait_period
         desired = torch.where(angle > 0, torch.full_like(now, 0.08), torch.full_like(now, 0.58))
@@ -715,7 +742,10 @@ class GomEnv(DirectRLEnv):
         low, high = self.cfg.push_interval_s
         self.push_countdown[ids] = low + (high - low) * torch.rand(len(ids), device=self.device)
         angle = 2 * math.pi * torch.rand(len(ids), device=self.device)
-        size = 0.1 + (self.cfg.push_max - 0.1) * torch.rand(len(ids), device=self.device)
+        high = torch.full((len(ids),), self.cfg.push_max, device=self.device)
+        if self.cfg.push_walk_max is not None:
+            high = torch.where(self.stepping()[ids], torch.full_like(high, self.cfg.push_walk_max), high)
+        size = 0.05 + (high - 0.05).clamp_min(0) * torch.rand(len(ids), device=self.device)
         velocity = self.robot.data.root_vel_w[ids].clone()
         velocity[:, 0] += size * angle.cos()
         velocity[:, 1] += size * angle.sin()
@@ -1094,6 +1124,9 @@ class GomEnv(DirectRLEnv):
             if self.cfg.smooth_turns:  # keep the yaw-rate term (the command is now a smooth profile)
                 reference_error = self.turn_reference_error.abs()
                 terms["turn_heading"] = 2.0 * torch.exp(-(reference_error / 0.1).square()) * active
+                if self.cfg.turn_style == "steps":  # the command is the remaining error, not a rate to match
+                    terms["yaw"] = terms["yaw"] * (1 - active)
+                    terms["turn_heading"] = 3.0 * torch.exp(-(reference_error / 0.1).square()) * active
             else:
                 terms["yaw"] = terms["yaw"] * (1 - active)
                 terms["turn_heading"] = 2.0 * torch.exp(-(error / 0.15).square()) * active
@@ -1105,7 +1138,7 @@ class GomEnv(DirectRLEnv):
             terms["foot_twist"] = -self.cfg.foot_twist_weight * (foot_yaw_rate.square() * contacts.float()).sum(dim=-1)
             yaw_acceleration = (angular[:, 2] - self.previous_yaw_rate) / self.step_dt
             terms["yaw_accel"] = -self.cfg.yaw_accel_weight * yaw_acceleration.square() * (~self.reset_terminated).float()
-            if self.cfg.turn_style == "quick":
+            if self.cfg.turn_style in ("quick", "steps"):
                 terms["yaw_accel"] = terms["yaw_accel"] * (~self.turn_mode).float()
             self.previous_yaw_rate = angular[:, 2].clone()
         if self.cfg.steer_commands:
