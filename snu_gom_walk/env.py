@@ -260,6 +260,11 @@ class GomEnvCfg(DirectRLEnvCfg):
     # drift reward: weight and sideways scale (m/s) of the gait-averaged sideways velocity term.
     drift_weight = 1.0
     drift_lateral_scale = 0.01
+    # drift_gated: pay the drift reward only in proportion to forward-speed tracking (5 cm/s scale), so
+    # standing still while told to walk earns no drift reward (stage C learned to stop walking without it).
+    drift_gated = False
+    # tracking_tolerance: velocity tracking scale (m/s); None keeps 0.1 with step rewards, else 0.025.
+    tracking_tolerance = None
     # heading_trim: evaluation, rad added to the held heading (steering trim against a systematic crab).
     heading_trim = 0.0
     # command_schedule: evaluation only, [[t_start, forward m/s, yaw rad/s or None = hold heading], ...].
@@ -805,6 +810,8 @@ class GomEnv(DirectRLEnv):
         expected_contacts = ~swing
         # Step runs command ~0.1 m/s: a 25 mm/s tolerance gives a standing robot ~1e-7 reward and no gradient.
         speed_tolerance = 0.1 if self.cfg.step_rewards else 0.025
+        if self.cfg.tracking_tolerance:
+            speed_tolerance = self.cfg.tracking_tolerance
         tracking = torch.exp(-((velocity[:, :2] - self.commands[:, :2]) / speed_tolerance).square().sum(dim=-1))
         yaw = torch.exp(-((angular[:, 2] - self.commands[:, 2]) / 0.2).square())
         posture = torch.exp(-gravity[:, :2].square().sum(dim=-1) / 0.08)
@@ -895,6 +902,8 @@ class GomEnv(DirectRLEnv):
             drift_error = self.drift_average - self.commands[:, 1:]
             terms["drift"] = (self.cfg.drift_weight * torch.exp(-(drift_error[:, 0] / self.cfg.drift_lateral_scale).square())
                               + torch.exp(-(drift_error[:, 1] / 0.05).square()))
+            if self.cfg.drift_gated:
+                terms["drift"] = terms["drift"] * torch.exp(-((velocity[:, 0] - self.commands[:, 0]) / 0.05).square())
         reward = sum(terms.values()) * self.step_dt - self.reset_terminated.float()
         self.episode_returns += reward
         self.last_metrics = {
