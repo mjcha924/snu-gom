@@ -231,6 +231,10 @@ class GomEnvCfg(DirectRLEnvCfg):
     # natural_rewards: tighter level-torso reward, penalties on roll/pitch rate and sideways body velocity,
     # and on leg joint motion while commanded to stand.
     natural_rewards = False
+    # tilt_weight: quadratic torso-tilt penalty, -tilt_weight x (projected gravity x^2 + y^2) ~ tilt^2 in rad.
+    # The natural_rewards level term is an exp with a ~3 deg scale, so it has almost no gradient at the
+    # ~5 deg walking roll; this keeps pulling. 0 = off.
+    tilt_weight = 0.0
     # head_stabilization: the neck (yaw + pitch; no roll joint) counters torso pitch and heading wobble
     # around a ~1 s smoothed heading, so the head looks steady. Scripted, not a policy action.
     head_stabilization = False
@@ -1127,6 +1131,8 @@ class GomEnv(DirectRLEnv):
             terms["sway_rate"] = -0.2 * angular[:, 0].square() - 0.1 * angular[:, 1].square()
             terms["lateral"] = -20.0 * velocity[:, 1].square()
             terms["stand_still"] = -0.05 * self.robot.data.joint_vel[:, self.leg_ids].square().sum(dim=-1) * standing
+        if self.cfg.tilt_weight > 0:
+            terms["tilt"] = -self.cfg.tilt_weight * gravity[:, :2].square().sum(dim=-1)
         if self.cfg.step_rewards:
             moving = self.stepping().float()
             first = self.contacts.compute_first_contact(self.step_dt)[:, self.contact_foot_ids]

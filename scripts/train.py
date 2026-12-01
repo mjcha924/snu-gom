@@ -62,6 +62,7 @@ def main():
     parser.add_argument("--relaxed-termination", action="store_true", help="end episodes only on non-foot contact, base < 8 cm or tilt > 75 deg")
     parser.add_argument("--step-rewards", action="store_true", help="reward foot air time at touchdown and single support")
     parser.add_argument("--foot-clearance", type=float, help="swing sole height target (m) for the gait-clock rewards")
+    parser.add_argument("--tilt-weight", type=float, default=0.0, help="quadratic torso tilt penalty weight (x tilt^2, rad); 0 = off")
     parser.add_argument("--natural-rewards", action="store_true", help="level torso, low roll/pitch rate and sideways velocity, still when stopped")
     parser.add_argument("--head-stabilization", action="store_true", help="neck counters torso pitch and heading wobble (scripted)")
     parser.add_argument("--command-resample", type=float, help="seconds between new forward commands during training (includes stops)")
@@ -224,6 +225,7 @@ def main():
         cfg.relaxed_termination = args.relaxed_termination
         cfg.step_rewards = args.step_rewards
         cfg.natural_rewards = args.natural_rewards
+        cfg.tilt_weight = args.tilt_weight
         cfg.head_stabilization = args.head_stabilization
         cfg.command_resample_s = args.command_resample
         cfg.stop_probability = args.stop_probability
@@ -328,6 +330,8 @@ def main():
             settings["step_rewards"] = True
         if cfg.natural_rewards:
             settings["natural_rewards"] = True
+        if cfg.tilt_weight > 0:
+            settings["tilt_weight"] = cfg.tilt_weight
         if cfg.head_stabilization:
             settings["head_stabilization"] = True
         if cfg.action_filter or cfg.action_rate_weight != 0.02:
