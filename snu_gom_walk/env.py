@@ -248,6 +248,17 @@ class GomEnvCfg(DirectRLEnvCfg):
     # omni_commands: when a walking command is drawn (reset or resample), half the time also draw a random
     # sideways speed (+-0.04 m/s) and yaw rate (+-0.3 rad/s), so the policy learns to steer.
     omni_commands = False
+    # steer_commands: learn walking, turning while walking and turning in place together. Every command draw
+    # (reset, or every command_resample_s) picks: stop 15%, turn in place 20% (yaw rate +-0.15..0.4 rad/s),
+    # walk with heading hold 40% (yaw-rate command = steer_heading_gain x heading error, capped; the same
+    # outer loop runs on hardware from the IMU heading; a third of these also pick a new heading +-60 deg),
+    # walk while turning 25% (yaw rate +-0.1..0.4 rad/s). Turning in place steps (gait clock, foot lift).
+    # Adds a gait-averaged (one period) sideways and yaw-rate tracking reward against slow drift.
+    steer_commands = False
+    steer_heading_gain = 1.0
+    steer_rate_cap = 0.4
+    # command_schedule: evaluation only, [[t_start, forward m/s, yaw rad/s or None = hold heading], ...].
+    command_schedule = None
     lateral_hold = False
     lateral_gain = 0.5
     lateral_speed_cap = 0.03
@@ -461,6 +472,11 @@ class GomEnv(DirectRLEnv):
         ] + ([[-0.5, 0.5]] if cfg.neck_roll else []), device=self.device)
         self.heading_ref = torch.zeros(self.num_envs, device=self.device)
         self.command_timer = torch.zeros(self.num_envs, device=self.device)
+        self.command_obs_scale = torch.tensor([10.0, 10.0, 1.0], device=self.device)
+        self.heading_mode = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
+        self.heading_target = torch.zeros(self.num_envs, device=self.device)
+        self.drift_average = torch.zeros(self.num_envs, 2, device=self.device)
+        self.schedule_index = torch.full((self.num_envs,), -1, dtype=torch.long, device=self.device)
         self.filtered_targets = self.robot.data.default_joint_pos[:, self.leg_ids].clone()
         self.arm_offsets = torch.zeros(self.num_envs, len(self.arm_ids), device=self.device)
         self.last_raw_actions = torch.zeros(self.num_envs, 10, device=self.device)
@@ -544,10 +560,21 @@ class GomEnv(DirectRLEnv):
             if due.any():
                 ids = due.nonzero(as_tuple=False).squeeze(-1)
                 self.command_timer[ids] = 0
-                speed = 0.04 + (self.cfg.speed - 0.04) * torch.rand(len(ids), device=self.device)
-                stop = torch.rand(len(ids), device=self.device) < self.cfg.stop_probability
-                self.commands[ids, 0] = torch.where(stop, torch.zeros_like(speed), speed)
-                self.draw_steering(ids)
+                if self.cfg.steer_commands:
+                    self.draw_commands(ids)
+                else:
+                    speed = 0.04 + (self.cfg.speed - 0.04) * torch.rand(len(ids), device=self.device)
+                    stop = torch.rand(len(ids), device=self.device) < self.cfg.stop_probability
+                    self.commands[ids, 0] = torch.where(stop, torch.zeros_like(speed), speed)
+                    self.draw_steering(ids)
+        if self.cfg.steer_commands:
+            if self.cfg.evaluation:
+                self.apply_schedule()
+            yaw, _ = self.torso_yaw_pitch()
+            error = torch.remainder(self.heading_target - yaw + math.pi, 2 * math.pi) - math.pi
+            cap = self.cfg.steer_rate_cap
+            hold = (self.cfg.steer_heading_gain * error).clamp(-cap, cap)
+            self.commands[:, 2] = torch.where(self.heading_mode, hold, self.commands[:, 2])
         if self.cfg.heading_hold:
             yaw, _ = self.torso_yaw_pitch()
             error = torch.remainder(-yaw + math.pi, 2 * math.pi) - math.pi  # target heading 0 (spawn)
@@ -559,6 +586,60 @@ class GomEnv(DirectRLEnv):
             self.commands[:, 1] = (-self.cfg.lateral_gain * offset).clamp(-cap, cap) * (self.commands[:, 0] > 0.005)
         if self.cfg.head_stabilization:
             self.targets[:, self.neck_ids] = self.head_targets()
+
+    def stepping(self):
+        """Robots that should step: walking, or (steer_commands) turning in place."""
+        active = self.commands[:, 0] > 0.005
+        if self.cfg.steer_commands:
+            active |= self.commands[:, 2].abs() > 0.05
+        return active
+
+    def draw_commands(self, ids, reset=False):
+        """steer_commands: draw stop / turn in place / walk with heading hold / walk while turning."""
+        n = len(ids)
+        if n == 0:
+            return
+        rand = lambda: torch.rand(n, device=self.device)
+        sign = torch.where(rand() < 0.5, -1.0, 1.0)
+        kind = rand()
+        speed = 0.04 + (self.cfg.speed - 0.04) * rand()
+        stop, in_place, hold = kind < 0.15, (kind >= 0.15) & (kind < 0.35), (kind >= 0.35) & (kind < 0.75)
+        turning = kind >= 0.75
+        if reset:  # half the resets walk straight from the spawn heading, toward the rug
+            straight = rand() < 0.5
+            stop, in_place, turning = stop & ~straight, in_place & ~straight, turning & ~straight
+            hold = hold | straight
+            speed = torch.where(straight, torch.full_like(speed, self.cfg.speed), speed)
+        self.commands[ids] = 0
+        self.commands[ids, 0] = speed * (hold | turning)
+        self.commands[ids, 2] = sign * (in_place * (0.15 + 0.25 * rand()) + turning * (0.1 + 0.3 * rand()))
+        if reset:  # spawn heading is 0; the pose buffers are stale inside _reset_idx
+            self.heading_target[ids] = 0
+        else:
+            yaw, _ = self.torso_yaw_pitch()
+            new_heading = rand() < 0.33
+            self.heading_target[ids] = yaw[ids] + new_heading * (rand() * 2 - 1) * (math.pi / 3)
+        self.heading_mode[ids] = hold
+
+    def apply_schedule(self):
+        t = self.episode_length_buf * self.step_dt
+        schedule = self.cfg.command_schedule or [[0.0, self.cfg.speed, None]]
+        starts = torch.tensor([row[0] for row in schedule], device=self.device)
+        index = (t[:, None] >= starts[None]).sum(dim=-1).clamp_min(1) - 1
+        changed = index != self.schedule_index
+        if not changed.any():
+            return
+        self.schedule_index = index
+        forward = torch.tensor([row[1] for row in schedule], device=self.device)[index]
+        rate = torch.tensor([0.0 if row[2] is None else row[2] for row in schedule], device=self.device)[index]
+        holding = torch.tensor([row[2] is None for row in schedule], device=self.device)[index]
+        yaw, _ = self.torso_yaw_pitch()
+        yaw = torch.where(t < 1e-6, torch.zeros_like(yaw), yaw)  # spawn heading at the first step
+        self.commands[changed, 0] = forward[changed]
+        self.commands[changed, 1] = 0
+        self.commands[changed, 2] = rate[changed]
+        self.heading_target[changed] = yaw[changed]
+        self.heading_mode[changed] = holding[changed]
 
     def draw_steering(self, ids):
         self.commands[ids, 1:] = 0
@@ -582,6 +663,8 @@ class GomEnv(DirectRLEnv):
         self.heading_ref = wrap(self.heading_ref + alpha * wrap(yaw - self.heading_ref))
         # Head world yaw = torso yaw + sign * q_yaw; head world pitch = torso pitch + sign * q_pitch.
         parts = [-wrap(yaw - self.heading_ref), -pitch]
+        if self.cfg.steer_commands:  # cancel the 1 s smoothing lag and look ~0.3 s into the turn
+            parts[0] = parts[0] + 1.3 * self.commands[:, 2]
         if self.cfg.neck_roll:
             gravity = self.robot.data.projected_gravity_b
             parts.append(-torch.atan2(-gravity[:, 1], -gravity[:, 2]))  # cancel torso roll
@@ -650,11 +733,12 @@ class GomEnv(DirectRLEnv):
         clock = torch.stack((phase.sin(), phase.cos()), dim=-1)
         if self.reference_table is not None:
             clock *= (self.episode_length_buf * self.step_dt / 2.0).clamp(0, 1)[:, None]
-        clock = torch.where(self.commands[:, :1] > 0.005, clock, torch.zeros_like(clock))
+        clock = torch.where(self.stepping()[:, None], clock, torch.zeros_like(clock))
         policy = torch.cat([
             self.robot.data.root_ang_vel_b * 0.25,
             self.robot.data.projected_gravity_b,
-            self.commands * 10,
+            # steer_commands: yaw rate x1 (not x10) so a 0.4 rad/s turn is not a far out-of-range input
+            self.commands * (self.command_obs_scale if self.cfg.steer_commands else 10),
             self.robot.data.joint_pos[:, self.obs_ids] - self.robot.data.default_joint_pos[:, self.obs_ids],
             self.robot.data.joint_vel[:, self.obs_ids] * 0.25,
             self.actions,
@@ -705,6 +789,7 @@ class GomEnv(DirectRLEnv):
         phase = self.phase()
         swing, desired_heights, desired_x = gait_targets(
             phase, self.commands[:, 0], self.cfg.gait_period, self.cfg.foot_clearance,
+            self.stepping() if self.cfg.steer_commands else None,
         )
         if self.reference_table is not None and self.cfg.reference_kind == "support":
             ramp = (self.episode_length_buf * self.step_dt / 2.0).clamp(0, 1)[:, None]
@@ -743,7 +828,7 @@ class GomEnv(DirectRLEnv):
         height_error = self.robot.data.root_pos_w[:, 2] - self.stance_height
         terms = {
             "tracking": 3.0 * tracking,
-            "yaw": 0.5 * yaw - 2.0 * (angular[:, 2] - self.commands[:, 2]).square(),
+            "yaw": (1.5 if self.cfg.steer_commands else 0.5) * yaw - 2.0 * (angular[:, 2] - self.commands[:, 2]).square(),
             "upright": 0.5 * posture,
             "contact": 2.0 * contact_match,
             "clearance": 2.0 * clearance,
@@ -782,21 +867,29 @@ class GomEnv(DirectRLEnv):
             terms["clearance"] = 4.0 * lift * stable
             terms["unloading"] = 2.0 * unloading * stable
         if self.cfg.natural_rewards:
-            standing = (self.commands[:, 0] <= 0.005).float()
+            standing = (~self.stepping()).float()
             terms["level"] = 1.0 * torch.exp(-gravity[:, :2].square().sum(dim=-1) / 0.0025)  # ~3 deg scale
             terms["sway_rate"] = -0.2 * angular[:, 0].square() - 0.1 * angular[:, 1].square()
             terms["lateral"] = -20.0 * velocity[:, 1].square()
             terms["stand_still"] = -0.05 * self.robot.data.joint_vel[:, self.leg_ids].square().sum(dim=-1) * standing
         if self.cfg.step_rewards:
-            moving = (self.commands[:, 0] > 0.005).float()
+            moving = self.stepping().float()
             first = self.contacts.compute_first_contact(self.step_dt)[:, self.contact_foot_ids]
             air = self.contacts.data.last_air_time[:, self.contact_foot_ids]
             # Per touchdown: 3 x (air time - 80 ms), capped at 0.25 s; flickering contacts earn nothing.
             terms["air_time"] = 3.0 * ((air - 0.08).clamp(0.0, 0.25) * first).sum(dim=-1) / self.step_dt * moving
             terms["single_support"] = 1.0 * (contacts.sum(dim=-1) == 1).float() * moving
         touchdown, alternating = self.touchdowns.update(
-            contacts, heights, self.commands[:, 0] > 0.005, self.reset_terminated,
+            contacts, heights, self.stepping(), self.reset_terminated,
         )
+        if self.cfg.steer_commands:
+            # Drift: per-step sideways/yaw velocity swings with every step; average over ~one gait period
+            # and reward tracking the command (1 cm/s and 0.05 rad/s scales).
+            current = torch.stack((velocity[:, 1], angular[:, 2]), dim=-1)
+            self.drift_average += (self.step_dt / self.cfg.gait_period) * (current - self.drift_average)
+            drift_error = self.drift_average - self.commands[:, 1:]
+            terms["drift"] = (torch.exp(-(drift_error[:, 0] / 0.01).square())
+                              + torch.exp(-(drift_error[:, 1] / 0.05).square()))
         reward = sum(terms.values()) * self.step_dt - self.reset_terminated.float()
         self.episode_returns += reward
         self.last_metrics = {
@@ -839,6 +932,12 @@ class GomEnv(DirectRLEnv):
                 standing = torch.rand(len(env_ids), device=self.device) < 0.15
                 self.commands[env_ids[standing], 0] = 0
         self.draw_steering(env_ids)
+        self.heading_mode[env_ids] = False
+        self.heading_target[env_ids] = 0
+        self.drift_average[env_ids] = 0
+        self.schedule_index[env_ids] = -1
+        if self.cfg.steer_commands and self.cfg.task == "walk" and not self.cfg.evaluation:
+            self.draw_commands(env_ids, reset=True)
         self.phase_offsets[env_ids] = 0
         self.heading_ref[env_ids] = 0
         self.filtered_targets[env_ids] = positions[:, self.leg_ids]

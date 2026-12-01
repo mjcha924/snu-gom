@@ -75,6 +75,7 @@ def main():
     parser.add_argument("--neck-roll", action="store_true", help="sim-only neck roll motor (with --head-stabilization it levels the head)")
     parser.add_argument("--heading-hold", action="store_true", help="yaw-rate command from heading error (stops veering)")
     parser.add_argument("--heading-gain", type=float, default=1.5)
+    parser.add_argument("--steer-commands", action="store_true", help="train walking, turning while walking, turning in place and heading hold together")
     parser.add_argument("--omni-commands", action="store_true", help="random sideways speed and yaw rate commands while walking")
     parser.add_argument("--lateral-hold", action="store_true", help="sideways velocity command from sideways offset (stops crabbing)")
     parser.add_argument("--heading-rate-cap", type=float, default=0.4, help="rad/s")
@@ -163,6 +164,7 @@ def main():
         cfg.heading_gain, cfg.heading_rate_cap = args.heading_gain, args.heading_rate_cap
         cfg.lateral_hold = args.lateral_hold
         cfg.omni_commands = args.omni_commands
+        cfg.steer_commands = args.steer_commands
         cfg.randomize = args.randomize
         cfg.randomize_disturbances = not args.randomize_physics_only
         if args.carpet:
@@ -233,6 +235,8 @@ def main():
             settings.update(heading_hold=True, heading_gain=cfg.heading_gain, heading_rate_cap=cfg.heading_rate_cap)
         if cfg.omni_commands:
             settings["omni_commands"] = True
+        if cfg.steer_commands:
+            settings.update(steer_commands=True, steer_heading_gain=cfg.steer_heading_gain, steer_rate_cap=cfg.steer_rate_cap)
         if cfg.lateral_hold:
             settings.update(lateral_hold=True, lateral_gain=cfg.lateral_gain, lateral_speed_cap=cfg.lateral_speed_cap)
         if args.task == "getup":
@@ -322,6 +326,17 @@ def main():
             runner.load(str(init_from), load_cfg={"actor": True, "critic": True})
             with torch.no_grad():
                 runner.alg.actor.distribution.log_std_param.fill_(math.log(args.init_std))
+                if cfg.steer_commands and not parent["settings"].get("steer_commands"):
+                    # The parent never saw sideways/yaw commands: its observation normalizer has std 0 there,
+                    # so a 0.25 rad/s command would arrive as ~25 sigma and make the robot spin. Give those
+                    # inputs a sensible range (yaw x1 scale: std 0.2) and start with zero weight on them.
+                    for model in (runner.alg.actor, runner.alg.critic):
+                        normalizer = model.obs_normalizer
+                        normalizer._mean[..., 7:9] = 0.0
+                        normalizer._var[..., 7:9] = torch.tensor([0.1, 0.04], device=normalizer._var.device)
+                        normalizer._std[..., 7:9] = normalizer._var[..., 7:9].sqrt()
+                        model.mlp[0].weight[:, 7:9] = 0.0
+                    print("STEER_WARM_START: reset command normalizer and weights for sideways/yaw", flush=True)
         started = time.monotonic()
         print(f"RUN_DIRECTORY={run_dir}", flush=True)
         runner.learn(num_learning_iterations=args.iterations, init_at_random_ep_len=False)
