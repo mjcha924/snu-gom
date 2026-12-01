@@ -1,0 +1,4 @@
+# tools/placo_gait.py only, in its own venv (not the Isaac venv)
+placo==0.12.0
+scipy
+numpy

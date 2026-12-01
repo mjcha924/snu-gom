@@ -1,6 +1,7 @@
 """Evaluate a saved policy and optionally render a headless checkpoint video."""
 
 import argparse
+import math
 import json
 from pathlib import Path
 
@@ -19,6 +20,9 @@ def main():
     parser.add_argument("--video", action="store_true")
     parser.add_argument("--stop-at", type=float)
     parser.add_argument("--scene", choices=["flat", "home"])
+    parser.add_argument("--schedule", help='steer_commands policies: JSON [[t_start, forward, yaw or null = hold heading], ...]')
+    parser.add_argument("--heading-trim", type=float, default=0.0, help="steer policies: degrees added to the held heading")
+    parser.add_argument("--tag", default="", help="suffix for the review folder name")
     AppLauncher.add_app_launcher_args(parser)
     args = parser.parse_args()
     if args.seconds <= 0 or args.episodes < 1:
@@ -47,6 +51,9 @@ def main():
         for key, value in saved["settings"].items():
             setattr(cfg, key, value)
         cfg.evaluation = True
+        if args.schedule:
+            cfg.command_schedule = json.loads(args.schedule)
+        cfg.heading_trim = math.radians(args.heading_trim)
         if args.scene:
             cfg.scene_layout = args.scene
         cfg.scene.num_envs = 1
@@ -64,7 +71,7 @@ def main():
         runner = OnPolicyRunner(wrapped, saved["agent"], log_dir=None, device=args.device)
         runner.load(str(checkpoint))
         policy = runner.get_inference_policy()
-        output = checkpoint.parent / f"review_{checkpoint.stem}_{cfg.scene_layout}{'_stop' if args.stop_at is not None else ''}_{args.seconds:g}s_{args.episodes}ep"
+        output = checkpoint.parent / f"review_{checkpoint.stem}_{cfg.scene_layout}{'_stop' if args.stop_at is not None else ''}_{args.seconds:g}s_{args.episodes}ep{'_' + args.tag if args.tag else ''}"
         output.mkdir(exist_ok=True)
         results = []
         frames = []
@@ -141,6 +148,7 @@ def main():
                 "alternating_touchdowns": sum(sample["alternating_touchdown"] for sample in samples),
                 "same_foot_stride_xy_left_right": strides,
                 "heading_change_degrees": float(np.degrees(yaw[-1] - yaw[0])),
+                "heading_degrees_timeline": [[samples[i]["time"], float(np.degrees(yaw[i]))] for i in range(0, len(samples), 25)],
                 "peak_joint_speed": max(sample["peak_joint_speed"] for sample in samples),
                 "peak_torque": max(sample["peak_torque"] for sample in samples),
                 "max_sole_height_left_right": height_array.max(axis=0).tolist(),

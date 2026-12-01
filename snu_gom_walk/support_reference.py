@@ -7,7 +7,7 @@ from .model import FOOT_LINKS, LEG_JOINTS, audit_model, stance_configuration
 from .reference import KinematicModel
 
 
-def build_support_seed(samples=80, period=4.0, speed=0.01, lean=0.30, swing_fraction=0.35, knee_amplitude=0.25, roll_pulse=False):
+def build_support_seed(samples=80, period=4.0, speed=0.01, lean=0.30, swing_fraction=0.35, knee_amplitude=0.25, roll_pulse=False, stance_knee=0.30):
     if not isinstance(samples, int) or samples < 4:
         raise ValueError("At least four samples are required")
     if not np.isfinite([period, speed, lean]).all() or period <= 0 or speed < 0 or lean < 0:
@@ -16,7 +16,7 @@ def build_support_seed(samples=80, period=4.0, speed=0.01, lean=0.30, swing_frac
         raise ValueError("Swing fraction must be between zero and one half; knee amplitude nonnegative")
     model = audit_model()
     kinematics = KinematicModel()
-    neutral, _, centers = stance_configuration(0.30, model)
+    neutral, _, centers = stance_configuration(stance_knee, model)
     neutral_frames = kinematics.frames(neutral)
     rows = []
     for phase in np.arange(samples) / samples:
@@ -35,7 +35,7 @@ def build_support_seed(samples=80, period=4.0, speed=0.01, lean=0.30, swing_frac
             swing = local_phase < swing_fraction
             half_excursion = speed * period * (1 - swing_fraction) / 2
             horizontal = half_excursion * (2 * progress ** 2 * (3 - 2 * progress) - 1) if swing else half_excursion * (1 - 2 * (local_phase - swing_fraction) / (1 - swing_fraction))
-            knee = 0.30 + knee_amplitude * np.sin(np.pi * progress) ** 2 * swing
+            knee = stance_knee + knee_amplitude * np.sin(np.pi * progress) ** 2 * swing
             pitch = knee / 2 + horizontal / 0.105
             positions[f"{side}_hip_roll_joint"] = -root_roll
             positions[f"{side}_hip_pitch_joint"] = pitch

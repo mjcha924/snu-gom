@@ -29,7 +29,32 @@ Read the [model guide](snu_gom_description/docs/START_HERE.txt), [mass assumptio
 
 ## Progress: What Works, What Does Not
 
-**Latest update: November 17, 2026 (KST).**
+**Latest update: November 30, 2026 (KST).**
+
+**First walking in simulation:** [dynamic walking on v2](docs/experiments/dynamic-walking-v2.md).
+The v2 robot now walks with alternating steps on a flat simulated floor: 1.05 m in
+10 s at a 0.1 m/s command (2.08 m in 20 s over 20 trials, 20/20 survive), 35 alternating
+touchdowns, ~17 mm foot lift, no ankle roll, real paw shape ([checkpoint](policies/dynamic-walk-v1/README.md),
+[front video](docs/experiments/media/dynamic-walking-v2/walk-front.mp4),
+[1024 robots training](docs/experiments/media/dynamic-walking-v2/crowd-1024-end.mp4)).
+Earlier policies never lifted a foot because the slow scripted gait cannot balance:
+with flat soles and no ankle roll the legs cannot move the body sideways over the
+standing foot (a Placo ZMP walk plans 89 mm of sway; the legs achieve 0.4 mm). The
+working recipe walks dynamically with near-datasheet joint speeds, falls allowed
+during training and rewards for real steps. **Simulation only**: joint speed limits
+are raised and nothing has run on hardware. Follow-ups: walk-then-stop works
+([clip](docs/experiments/media/dynamic-walking-v2/walk-then-stop-front.mp4)); the
+side-to-side rocking (~7.5° torso roll) is intrinsic without ankle roll; leg chatter is
+reduced by action smoothing; the v1 short hip link walks the same.
+
+**Toward hardware (Dec 1):** [hardware readiness report](docs/experiments/hardware-readiness-v2.md).
+With Dynamixel motor models (BAM XL330 + XC330 estimate), randomized physics, pushes, sensor noise and
+a 20 ms delay, the [robust walk v1 policy](policies/robust-walk-v1/README.md) walks 5/5 trials without
+falling, steps over a 6 mm carpet edge and stops cleanly. Findings for the real robot: set the
+Dynamixel position P gain to ~3200 (the default 400 cannot hold it up); a neck roll motor (sim-only)
+cuts head roll to 1.9°; getting up after a fall is not solved yet. **Still simulation only.**
+
+The notes below describe the earlier, slow-gait approach.
 
 **Flat-floor recovery:** [the controlled stall audit](docs/experiments/walking-stall-diagnosis.md)
 finds attractive standing rewards, an unvalidated support-transfer reference,
@@ -55,7 +80,8 @@ not a physical rollout.
 | Train and replay PPO | Completed a 250-update, 2.05-million-transition baseline; checkpoints and TorchScript export verified |
 | Baseline learned locomotion | Stayed upright for 20 seconds, but **slid/pivoted without clear foot lifts**—not a successful walk |
 | Lightweight home scene | Primitive walls, sofa, and table; clear lane; no heavy household meshes or camera observations |
-| Natural stepping | [Latest imitation-weight ablation](docs/experiments/reference-weight-v7a.md): survives three 12 s flat trials, but only 7.6–9.2 mm drift and zero qualified steps; walking still fails |
+| Alternating stepping (sim) | [Dynamic walk v1](docs/experiments/dynamic-walking-v2.md): 1.05 m in 10 s at 0.1 m/s, 35 alternating touchdowns, no falls, flat floor; quick short steps, ~0.1 m sideways drift; **simulation only** |
+| Earlier slow-gait approach | [Imitation-weight ablation](docs/experiments/reference-weight-v7a.md) and later guided stages: zero qualified steps; the scripted gait itself cannot balance |
 | Turn, move the head, navigate | Planned after repeatable straight walking and stopping; not demonstrated capabilities |
 | Physical transfer | Not validated; actuator calibration, measured masses, safety, and hardware testing remain necessary |
 | BAM actuator experiment | [Opt-in XL330 M1 adapter](docs/experiments/bam-actuators.md); equation parity checked, XC330s remain provisional, initial standing trial fails—no sim-to-real improvement demonstrated yet |
@@ -126,7 +152,9 @@ The [0.6 kg proxy](robot/), older 11-motor design documents, and [CAD v0.3 previ
 
 - **확인됨:** URDF 관절 좌표·질량·관성·무게중심 검증, 초기 10초 기립, PPO 학습·체크포인트·영상·정책 내보내기.
 - **첫 학습 결과:** 250회 업데이트 후 20초 동안 넘어지지 않았지만 발을 들지 않고 미끄러지며 회전했습니다. **보행 성공이 아닙니다.**
-- **최신 실험:** 지지 발 하중과 발 들기를 보상하는 v5A를 512개 환경에서 100회 업데이트했습니다. 오른발이 약 10–11 mm 들렸지만, 평지·실내 각 3회 평가에서 모두 약 3.3초 후 착지 전에 넘어졌습니다. 명확한 착지는 0회이며 보행 성공이 아닙니다. 학습은 중단했고, 기존 v4를 더 안정적인 비교 기준으로 보존합니다. [진단·측정 결과와 영상](docs/experiments/stepping-v5-diagnostics.md)을 참고하세요.
+- **최신 실험 (2026-11-30):** [v2 동적 보행](docs/experiments/dynamic-walking-v2.md)으로 처음으로 시뮬레이션 평지에서 좌우 발을 번갈아 딛습니다. 0.1 m/s 명령에서 10초 동안 1.05 m, 교대 착지 35회, 넘어짐 없음(발목 롤 없음, 실제 발바닥 형상). 이전 정책은 느린 스크립트 보행이 스스로 균형을 잡지 못해 발을 들지 못했습니다. 평평한 발바닥·발목 롤 없는 다리는 몸통을 지지발 위로 옆으로 옮길 수 없습니다(Placo ZMP 계획 89 mm, 실제 0.4 mm). **시뮬레이션 결과이며** 관절 속도 한계를 높였고 실물에서는 실행하지 않았습니다.
+- **실물 준비 (12-01):** Dynamixel 모터 모델(BAM), 물리 무작위화, 밀기·센서 잡음·20 ms 지연 조건에서 5/5 넘어짐 없이 걷고 6 mm 카펫 모서리를 넘으며 깔끔하게 멈춥니다. 실물에는 위치 P 게인 약 3200이 필요합니다(기본 400으로는 서지 못함). 넘어진 뒤 일어서기는 아직 해결되지 않았습니다. [보고서](docs/experiments/hardware-readiness-v2.md)
+- **이전 실험:** 지지 발 하중과 발 들기를 보상하는 v5A를 512개 환경에서 100회 업데이트했습니다. 오른발이 약 10–11 mm 들렸지만, 평지·실내 각 3회 평가에서 모두 약 3.3초 후 착지 전에 넘어졌습니다. 명확한 착지는 0회이며 보행 성공이 아닙니다. 학습은 중단했고, 기존 v4를 더 안정적인 비교 기준으로 보존합니다. [진단·측정 결과와 영상](docs/experiments/stepping-v5-diagnostics.md)을 참고하세요.
 - **실내 환경:** 벽·소파·테이블을 단순 박스로 구성해 부담을 줄였습니다. 아직 장애물 인식·회피 정책은 아닙니다.
 - **다음 단계:** 반복 가능한 직진·정지 → 회전 → 걸으며 목 움직이기 → 실내 행동. 실물 전이는 별도 검증이 필요합니다.
 

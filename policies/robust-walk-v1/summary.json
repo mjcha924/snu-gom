@@ -1,0 +1,10 @@
+{
+  "status": "training_completed",
+  "walking_validated": false,
+  "iteration": 799,
+  "duration_seconds": 1977.7144804889977,
+  "transitions": 26214400,
+  "transitions_per_second": 13254.896123083645,
+  "export_action_equivalence": "passed",
+  "gpu_memory_at_end": "4328 MiB, 16303 MiB"
+}

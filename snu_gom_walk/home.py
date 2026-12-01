@@ -3,7 +3,9 @@
 import isaaclab.sim as sim_utils
 
 
-def build_home(path):
+def build_home(path, carpet=None):
+    """carpet: None keeps the rug visual only; otherwise a dict with thickness (m), static/dynamic friction and
+    optional compliant_stiffness (N/m) / compliant_damping (N s/m) for a soft pile."""
     parts = [
         ("back_wall", (0.08, 3.0, 1.2), (2.8, 0.0, 0.6), (0.65, 0.68, 0.70)),
         ("side_wall", (4.0, 0.08, 1.2), (0.8, 1.5, 0.6), (0.65, 0.68, 0.70)),
@@ -22,8 +24,25 @@ def build_home(path):
             visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=color, roughness=0.9),
         )
         config.func(f"{path}/{name}", config, translation=position)
+    if carpet is None:
+        rug = sim_utils.CuboidCfg(
+            size=(1.8, 0.9, 0.001),
+            visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(0.34, 0.30, 0.24), roughness=1.0),
+        )
+        rug.func(f"{path}/visual_rug", rug, translation=(0.9, 0.0, -0.0005))
+        return
+    # A real rug: starts `start` m ahead of the robot (default 0.15) so it has to step up onto the edge;
+    # a short `length` makes it step back down onto the hard floor too.
+    thickness = carpet["thickness"]
+    start, length = carpet.get("start", 0.15), carpet.get("length", 1.8)
     rug = sim_utils.CuboidCfg(
-        size=(1.8, 0.9, 0.001),
-        visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(0.34, 0.30, 0.24), roughness=1.0),
+        size=(length, 0.9, thickness),
+        collision_props=sim_utils.CollisionPropertiesCfg(contact_offset=0.001, rest_offset=0.0),
+        physics_material=sim_utils.RigidBodyMaterialCfg(
+            static_friction=carpet["static_friction"], dynamic_friction=carpet["dynamic_friction"], restitution=0.0,
+            compliant_contact_stiffness=carpet.get("compliant_stiffness", 0.0),
+            compliant_contact_damping=carpet.get("compliant_damping", 0.0),
+        ),
+        visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(0.55, 0.22, 0.18), roughness=1.0),
     )
-    rug.func(f"{path}/visual_rug", rug, translation=(0.9, 0.0, -0.0005))
+    rug.func(f"{path}/carpet", rug, translation=(start + length / 2, 0.0, thickness / 2))

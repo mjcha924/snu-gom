@@ -27,7 +27,10 @@ def main():
     from isaaclab.app import AppLauncher
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("--task", choices=["stand", "walk"], default="walk")
+    parser.add_argument("--task", choices=["stand", "walk", "getup"], default="walk")
+    parser.add_argument("--getup-curriculum", action="store_true", help="getup: reverse curriculum from mid-fall tilts to lying")
+    parser.add_argument("--getup-advance", type=float, default=0.5, help="getup curriculum: success rate needed to raise the tilt level")
+    parser.add_argument("--getup-strong", action="store_true", help="getup: near-datasheet stall torques (XC330 0.8, XL330 0.45 N·m)")
     parser.add_argument("--num-envs", type=int, default=64)
     parser.add_argument("--iterations", type=int, default=20)
     parser.add_argument("--checkpoint", type=Path)
@@ -40,8 +43,49 @@ def main():
     parser.add_argument("--reference-weight", type=float, default=3.0)
     parser.add_argument("--support-reference", action="store_true")
     parser.add_argument("--dense-lift", action="store_true")
+    parser.add_argument("--lift-sole-mean", action="store_true",
+                        help="dense-lift: credit partial heel/toe lifts (mean of the 4 lowest sole corners)")
     parser.add_argument("--short-support", action="store_true")
     parser.add_argument("--arm-swing", type=float, default=0.25, help="v2 scripted shoulder swing amplitude (rad); 0 holds the arms")
+    # Guided experiments (defaults reproduce the original baseline).
+    parser.add_argument("--stance-knee", type=float, default=0.30, help="neutral knee bend (rad); hip/ankle pitch follow at half")
+    parser.add_argument("--init-std", type=float, default=0.3, help="initial PPO action std (exploration)")
+    parser.add_argument("--entropy-coef", type=float, default=0.005, help="PPO entropy bonus; 0 lets exploration shrink")
+    parser.add_argument("--saturation-penalty", type=float, default=0.0, help="weight on leg torque above 80%% of its limit")
+    parser.add_argument("--xc330-effort", type=float, help="sim-only effort limit (N·m) for the XC330-M288-T joints (hip pitch, knee)")
+    parser.add_argument("--paw-mass", type=float, help="sim-only paw shell mass per foot in kg (CAD estimate 0.092)")
+    parser.add_argument("--paw-collision", choices=["box", "mesh"], default="box", help="foot sole collision: URDF box or paw mesh hull")
+    parser.add_argument("--rocker-radius", type=float, help="with --paw-collision mesh: rocker sole radius across the width (m)")
+    parser.add_argument("--hip-pitch-shift", type=float, help="move hip pitch joints sideways (m; -0.006 = v1 short green link spacing)")
+    parser.add_argument("--datasheet-speed", action="store_true",
+                        help="sim-only leg speed limits near datasheet under load: XL330 6.0, XC330 4.5 rad/s (provisional: 1.0)")
+    parser.add_argument("--relaxed-termination", action="store_true", help="end episodes only on non-foot contact, base < 8 cm or tilt > 75 deg")
+    parser.add_argument("--step-rewards", action="store_true", help="reward foot air time at touchdown and single support")
+    parser.add_argument("--foot-clearance", type=float, help="swing sole height target (m) for the gait-clock rewards")
+    parser.add_argument("--natural-rewards", action="store_true", help="level torso, low roll/pitch rate and sideways velocity, still when stopped")
+    parser.add_argument("--head-stabilization", action="store_true", help="neck counters torso pitch and heading wobble (scripted)")
+    parser.add_argument("--command-resample", type=float, help="seconds between new forward commands during training (includes stops)")
+    parser.add_argument("--stop-probability", type=float, default=0.3)
+    parser.add_argument("--natural-arms", action="store_true", help="sinusoidal speed-scaled shoulder swing, 6 rad/s shoulder limit")
+    parser.add_argument("--carpet", action="store_true", help="home scene: real 6 mm rug collider with carpet friction (1.0/0.9) and soft pile")
+    parser.add_argument("--carpet-length", type=float, default=1.8, help="rug length (m), starting 0.15 m ahead of the robot")
+    parser.add_argument("--carpet-thickness", type=float, default=0.006, help="rug thickness (m) = the step at its edge")
+    parser.add_argument("--randomize-physics-only", action="store_true", help="with --randomize: no pushes, sensor noise or action delay")
+    parser.add_argument("--randomize", action="store_true", help="domain randomization (friction, torso mass/CoM, gains, joints, pushes, noise, delay)")
+    parser.add_argument("--neck-roll", action="store_true", help="sim-only neck roll motor (with --head-stabilization it levels the head)")
+    parser.add_argument("--heading-hold", action="store_true", help="yaw-rate command from heading error (stops veering)")
+    parser.add_argument("--heading-gain", type=float, default=1.5)
+    parser.add_argument("--steer-commands", action="store_true", help="train walking, turning while walking, turning in place and heading hold together")
+    parser.add_argument("--drift-weight", type=float, default=1.0, help="steer: weight of the averaged sideways-velocity reward")
+    parser.add_argument("--drift-lateral-scale", type=float, default=0.01, help="steer: sideways drift scale (m/s)")
+    parser.add_argument("--omni-commands", action="store_true", help="random sideways speed and yaw rate commands while walking")
+    parser.add_argument("--lateral-hold", action="store_true", help="sideways velocity command from sideways offset (stops crabbing)")
+    parser.add_argument("--heading-rate-cap", type=float, default=0.4, help="rad/s")
+    parser.add_argument("--smooth-actions", action="store_true", help="low-pass leg targets (alpha 0.5) and 5x action-rate penalty")
+    parser.add_argument("--action-rate-weight", type=float, help="override the action-rate penalty weight (default 0.02; 0.1 with --smooth-actions)")
+    parser.add_argument("--init-from", type=Path, help="start a NEW experiment from another run's actor/critic weights")
+    parser.add_argument("--record-training-steps", type=int, default=0,
+                        help="save every robot's pose for this many control steps at the start and end of training (for videos)")
     add_bam_arguments(parser)
     AppLauncher.add_app_launcher_args(parser)
     args = parser.parse_args()
@@ -49,6 +93,8 @@ def main():
         actuator_settings = bam_settings(args)
     except (ValueError, OSError) as error:
         parser.error(str(error))
+    if args.lift_sole_mean and not args.dense_lift:
+        parser.error("--lift-sole-mean requires --dense-lift")
     if args.dense_lift and not args.support_reference:
         parser.error("Dense-lift ablation requires --support-reference")
     if args.short_support and not args.support_reference:
@@ -65,6 +111,14 @@ def main():
         parser.error("Speed must be finite and nonnegative")
     if not math.isfinite(args.gait_period) or args.gait_period <= 0:
         parser.error("Gait period must be finite and positive")
+    if not 0.0 <= args.stance_knee <= 1.0:
+        parser.error("Stance knee must be between 0 and 1 rad")
+    if args.init_std <= 0 or args.entropy_coef < 0 or args.saturation_penalty < 0:
+        parser.error("Init std must be positive; entropy and saturation weights nonnegative")
+    if args.xc330_effort is not None and not 0 < args.xc330_effort <= 1.0:
+        parser.error("XC330 effort must be in (0, 1] N·m")
+    if args.init_from and args.checkpoint:
+        parser.error("Use --checkpoint to resume the same experiment or --init-from to start a new one, not both")
     args.headless = True
     args.enable_cameras = False
     args.kit_args = f"{kit_args} {args.kit_args}"
@@ -77,6 +131,7 @@ def main():
         from rsl_rl.runners import OnPolicyRunner
         from snu_gom_walk.agent import agent_config
         from snu_gom_walk.env import GomEnv, GomEnvCfg, MODEL
+        from snu_gom_walk.model import LEG_JOINTS, XC330_JOINTS
 
         torch.set_num_threads(4)
         warp.config.kernel_cache_dir = str(ROOT / ".cache/warp")
@@ -98,8 +153,46 @@ def main():
         cfg.reference_assistance = args.reference or args.support_reference
         cfg.reference_reward_weight = args.reference_weight
         cfg.dense_lift_rewards = args.dense_lift
+        cfg.dense_lift_sole_mean = args.lift_sole_mean
+        cfg.stance_knee = args.stance_knee
+        cfg.saturation_penalty = args.saturation_penalty
+        cfg.paw_shell_mass = args.paw_mass
+        cfg.paw_collision = args.paw_collision
+        cfg.rocker_radius = args.rocker_radius
+        cfg.hip_pitch_shift = args.hip_pitch_shift
+        cfg.neck_roll = args.neck_roll
+        cfg.natural_arms = args.natural_arms
+        cfg.heading_hold = args.heading_hold
+        cfg.heading_gain, cfg.heading_rate_cap = args.heading_gain, args.heading_rate_cap
+        cfg.lateral_hold = args.lateral_hold
+        cfg.omni_commands = args.omni_commands
+        cfg.steer_commands = args.steer_commands
+        cfg.drift_weight, cfg.drift_lateral_scale = args.drift_weight, args.drift_lateral_scale
+        cfg.randomize = args.randomize
+        cfg.randomize_disturbances = not args.randomize_physics_only
+        if args.carpet:
+            cfg.carpet = {"thickness": args.carpet_thickness, "static_friction": 1.0, "dynamic_friction": 0.9,
+                          "compliant_stiffness": 1.0e4, "compliant_damping": 150.0,
+                          "start": 0.15, "length": args.carpet_length}
+        if args.datasheet_speed:
+            cfg.speed_overrides = {name: (4.5 if name in XC330_JOINTS else 6.0) for name in LEG_JOINTS}
+        cfg.relaxed_termination = args.relaxed_termination
+        cfg.step_rewards = args.step_rewards
+        cfg.natural_rewards = args.natural_rewards
+        cfg.head_stabilization = args.head_stabilization
+        cfg.command_resample_s = args.command_resample
+        cfg.stop_probability = args.stop_probability
+        if args.smooth_actions:
+            cfg.action_filter, cfg.action_rate_weight = 0.5, 0.1
+        if args.action_rate_weight is not None:
+            cfg.action_rate_weight = args.action_rate_weight
+        if args.xc330_effort is not None:
+            # Joints whose motor_model is XC330-M288-T in the robot's joint_parameters.csv.
+            cfg.effort_overrides = {name: args.xc330_effort for name in XC330_JOINTS}
         if cfg.reference_assistance:
             cfg.foot_clearance = 0.005
+        if args.foot_clearance is not None:
+            cfg.foot_clearance = args.foot_clearance
         if args.support_reference:
             cfg.reference_kind = "support"
             cfg.reference_lean = 0.30
@@ -111,7 +204,7 @@ def main():
             cfg.reference_roll_pulse = True
         if args.scene == "home":
             cfg.scene.env_spacing = 5.0
-        agent = agent_config()
+        agent = agent_config(init_std=args.init_std, entropy_coef=args.entropy_coef)
         agent["seed"] = args.seed
         agent["device"] = args.device
         settings = {"task": cfg.task, "speed": cfg.speed, "seed": cfg.seed,
@@ -128,6 +221,64 @@ def main():
                         reference_roll_pulse=cfg.reference_roll_pulse)
         settings.update(actuator_settings)
         settings["arm_swing_amplitude"] = cfg.arm_swing_amplitude
+        # Only recorded when used, so the baseline's settings (and resume checks) are unchanged.
+        if cfg.saturation_penalty:
+            settings["saturation_penalty"] = cfg.saturation_penalty
+        if cfg.paw_collision != "box":
+            settings["paw_collision"] = cfg.paw_collision
+        if cfg.rocker_radius:
+            settings["rocker_radius"] = cfg.rocker_radius
+        if cfg.hip_pitch_shift:
+            settings["hip_pitch_shift"] = cfg.hip_pitch_shift
+        if cfg.neck_roll:
+            settings["neck_roll"] = True
+        if cfg.natural_arms:
+            settings["natural_arms"] = True
+        if cfg.heading_hold:
+            settings.update(heading_hold=True, heading_gain=cfg.heading_gain, heading_rate_cap=cfg.heading_rate_cap)
+        if cfg.omni_commands:
+            settings["omni_commands"] = True
+        if cfg.steer_commands:
+            settings.update(steer_commands=True, steer_heading_gain=cfg.steer_heading_gain, steer_rate_cap=cfg.steer_rate_cap)
+            if cfg.drift_weight != 1.0 or cfg.drift_lateral_scale != 0.01:
+                settings.update(drift_weight=cfg.drift_weight, drift_lateral_scale=cfg.drift_lateral_scale)
+        if cfg.lateral_hold:
+            settings.update(lateral_hold=True, lateral_gain=cfg.lateral_gain, lateral_speed_cap=cfg.lateral_speed_cap)
+        if args.task == "getup":
+            settings.update(getup_strong=args.getup_strong, getup_curriculum=args.getup_curriculum, getup_advance=args.getup_advance, episode_length_s=6.0)
+        if cfg.randomize:
+            settings["randomize"] = True
+            settings["randomize_disturbances"] = cfg.randomize_disturbances
+        if cfg.carpet:
+            settings["carpet"] = cfg.carpet
+        if cfg.speed_overrides:
+            settings["speed_overrides"] = cfg.speed_overrides
+        if cfg.relaxed_termination:
+            settings["relaxed_termination"] = True
+        if cfg.step_rewards:
+            settings["step_rewards"] = True
+        if cfg.natural_rewards:
+            settings["natural_rewards"] = True
+        if cfg.head_stabilization:
+            settings["head_stabilization"] = True
+        if cfg.action_filter or cfg.action_rate_weight != 0.02:
+            settings.update(action_filter=cfg.action_filter, action_rate_weight=cfg.action_rate_weight)
+        if cfg.command_resample_s:
+            settings.update(command_resample_s=cfg.command_resample_s, stop_probability=cfg.stop_probability)
+        if cfg.paw_shell_mass is not None:
+            settings["paw_shell_mass"] = cfg.paw_shell_mass
+        if cfg.dense_lift_sole_mean:
+            settings["dense_lift_sole_mean"] = True
+        if cfg.effort_overrides:
+            settings["effort_overrides"] = cfg.effort_overrides
+        init_from = None
+        if args.init_from:
+            init_from = args.init_from.resolve()
+            parent = json.loads((init_from.parent / "config.json").read_text())
+            if parent["model_hashes"] != MODEL["hashes"]:
+                raise ValueError("--init-from checkpoint was trained on a different robot model")
+            if parent["settings"].get("stance_knee") != cfg.stance_knee:
+                raise ValueError("--init-from checkpoint used a different stance; observations would be offset")
         if args.checkpoint:
             saved = json.loads((args.checkpoint.resolve().parent / "config.json").read_text())
             if saved["model_hashes"] != MODEL["hashes"] or saved["source_hashes"] != source_hashes():
@@ -144,23 +295,53 @@ def main():
             "num_envs": args.num_envs,
             "iterations_requested": args.iterations,
             "parent_checkpoint": str(args.checkpoint.resolve()) if args.checkpoint else None,
+            "init_from": str(init_from) if init_from else None,
             "versions": {name: importlib.metadata.version(name) for name in ["isaacsim", "isaaclab", "rsl-rl-lib", "torch"]},
         }
         (run_dir / "config.json").write_text(json.dumps(manifest, indent=2) + "\n")
         for directory in ["snu_gom_walk", "scripts"]:
             shutil.copytree(ROOT / directory, run_dir / "source" / directory, ignore=shutil.ignore_patterns("__pycache__"))
         configure_asset_cache(cfg, MODEL)
-        env = GomEnv(cfg)
+        if args.task == "getup":
+            from snu_gom_walk.getup import GomGetupEnv
+
+            cfg.getup_strong = args.getup_strong
+            cfg.getup_curriculum = args.getup_curriculum
+            cfg.getup_advance = args.getup_advance
+            cfg.episode_length_s = 6.0
+            env = GomGetupEnv(cfg)
+        else:
+            env = GomEnv(cfg)
         if env.bam_audit is not None:
             (run_dir / "bam-runtime-audit.json").write_text(json.dumps(env.bam_audit, indent=2) + "\n")
         if env.reference_report is not None:
             (run_dir / "reference.json").write_text(json.dumps(env.reference_report, indent=2) + "\n")
         dump_yaml(str(run_dir / "environment.yaml"), env.cfg)
         wrapped = RslRlVecEnvWrapper(env, clip_actions=1.0)
+        if args.record_training_steps > 0:
+            record_training(wrapped, env, run_dir, args.record_training_steps,
+                            args.iterations * agent["num_steps_per_env"])
         runner = OnPolicyRunner(wrapped, agent, log_dir=str(run_dir), device=args.device)
         if args.checkpoint:
             runner.load(str(args.checkpoint.resolve()))
             runner.current_learning_iteration += 1
+        if init_from:
+            # Warm start: copy actor and critic weights only (fresh optimizer, iteration 0), then reset the
+            # exploration std so the new task starts with the requested, small amount of exploration.
+            runner.load(str(init_from), load_cfg={"actor": True, "critic": True})
+            with torch.no_grad():
+                runner.alg.actor.distribution.log_std_param.fill_(math.log(args.init_std))
+                if cfg.steer_commands and not parent["settings"].get("steer_commands"):
+                    # The parent never saw sideways/yaw commands: its observation normalizer has std 0 there,
+                    # so a 0.25 rad/s command would arrive as ~25 sigma and make the robot spin. Give those
+                    # inputs a sensible range (yaw x1 scale: std 0.2) and start with zero weight on them.
+                    for model in (runner.alg.actor, runner.alg.critic):
+                        normalizer = model.obs_normalizer
+                        normalizer._mean[..., 7:9] = 0.0
+                        normalizer._var[..., 7:9] = torch.tensor([0.1, 0.04], device=normalizer._var.device)
+                        normalizer._std[..., 7:9] = normalizer._var[..., 7:9].sqrt()
+                        model.mlp[0].weight[:, 7:9] = 0.0
+                    print("STEER_WARM_START: reset command normalizer and weights for sideways/yaw", flush=True)
         started = time.monotonic()
         print(f"RUN_DIRECTORY={run_dir}", flush=True)
         runner.learn(num_learning_iterations=args.iterations, init_at_random_ep_len=False)
@@ -189,6 +370,43 @@ def main():
         print(json.dumps(summary, indent=2), flush=True)
     finally:
         close_app(launcher)
+
+
+def record_training(wrapped, env, run_dir, window, total_steps):
+    """Record poses of all robots during the first and last `window` control steps of training.
+
+    Wraps the vectorized env's step on this instance only; actions, rewards and PPO updates are untouched.
+    """
+    import numpy as np
+
+    original = wrapped.step
+    names = np.array(list(env.robot.joint_names))
+    windows = {"start": (0, window), "end": (max(total_steps - window, window), total_steps)}
+    buffers = {key: {k: [] for k in ["root_pos", "root_quat", "joint_pos", "resets"]} for key in windows}
+    counter = {"step": 0}
+
+    def step(actions):
+        result = original(actions)
+        index = counter["step"]
+        counter["step"] += 1
+        for key, (first, last) in windows.items():
+            if first <= index < last:
+                data, buffer = env.robot.data, buffers[key]
+                buffer["root_pos"].append((data.root_pos_w - env.scene.env_origins).cpu().numpy().astype(np.float32))
+                buffer["root_quat"].append(data.root_quat_w.cpu().numpy().astype(np.float32))
+                buffer["joint_pos"].append(data.joint_pos.cpu().numpy().astype(np.float32))
+                buffer["resets"].append(env.last_terminal["fallen"].cpu().numpy().astype(np.int8))
+                if index == last - 1:
+                    arrays = {k: np.stack(v) for k, v in buffer.items()}
+                    np.savez_compressed(run_dir / f"training_footage_{key}.npz", joint_names=names,
+                                        model_version=MODEL_VERSION_FOR_FOOTAGE, step_dt=env.step_dt,
+                                        first_step=first, steps_per_iteration=32, **arrays)
+        return result
+
+    wrapped.step = step
+
+
+MODEL_VERSION_FOR_FOOTAGE = __import__("os").environ.get("SNU_GOM_MODEL", "v2")
 
 
 if __name__ == "__main__":

@@ -5,12 +5,13 @@ import math
 import torch
 
 
-def gait_targets(phase, speed, period, clearance):
+def gait_targets(phase, speed, period, clearance, stepping=None):
+    """stepping: optional bool mask (N,) that steps even at zero forward speed (turning in place)."""
     offsets = torch.tensor([0.10, 0.60], device=phase.device, dtype=phase.dtype)
     local_phase = torch.remainder(phase[:, None] - offsets, 1.0)
     swing_fraction = 0.35
     progress = (local_phase / swing_fraction).clamp(0, 1)
-    moving = speed[:, None] > 0.005
+    moving = speed[:, None] > 0.005 if stepping is None else stepping[:, None]
     swing = (local_phase < swing_fraction) & moving
     blend = progress.square() * (3 - 2 * progress)
     half_excursion = speed[:, None] * period * (1 - swing_fraction) / 2
