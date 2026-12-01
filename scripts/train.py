@@ -107,6 +107,8 @@ def main():
     parser.add_argument("--smooth-actions", action="store_true", help="low-pass leg targets (alpha 0.5) and 5x action-rate penalty")
     parser.add_argument("--action-rate-weight", type=float, help="override the action-rate penalty weight (default 0.02; 0.1 with --smooth-actions)")
     parser.add_argument("--init-from", type=Path, help="start a NEW experiment from another run's actor/critic weights")
+    parser.add_argument("--transfer-model", action="store_true",
+                        help="--init-from a checkpoint trained on another robot model (same joints), e.g. v2 -> v2_direct")
     parser.add_argument("--record-training-steps", type=int, default=0,
                         help="save every robot's pose for this many control steps at the start and end of training (for videos)")
     add_bam_arguments(parser)
@@ -337,8 +339,8 @@ def main():
         if args.init_from:
             init_from = args.init_from.resolve()
             parent = json.loads((init_from.parent / "config.json").read_text())
-            if parent["model_hashes"] != MODEL["hashes"]:
-                raise ValueError("--init-from checkpoint was trained on a different robot model")
+            if parent["model_hashes"] != MODEL["hashes"] and not args.transfer_model:
+                raise ValueError("--init-from checkpoint was trained on a different robot model (--transfer-model to fine-tune anyway)")
             if parent["settings"].get("stance_knee") != cfg.stance_knee:
                 raise ValueError("--init-from checkpoint used a different stance; observations would be offset")
         if args.checkpoint:
@@ -353,6 +355,7 @@ def main():
             "settings": settings,
             "agent": agent,
             "model_hashes": MODEL["hashes"],
+            "robot_model": MODEL["model_version"],
             "source_hashes": source_hashes(),
             "num_envs": args.num_envs,
             "iterations_requested": args.iterations,

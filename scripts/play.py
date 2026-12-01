@@ -53,7 +53,7 @@ def main():
         if not (model_ok and source_ok):
             raise ValueError("Saved model/source hash differs; playback cannot silently use edited defaults")
         if saved["model_hashes"] != MODEL["hashes"]:
-            print(f"CROSS_MODEL: policy trained on {saved.get('versions', {}).get('model', '?')} evaluated on {MODEL['model_version']}", flush=True)
+            print(f"CROSS_MODEL: policy trained on {saved.get('robot_model', 'v2')} evaluated on {MODEL['model_version']}", flush=True)
         cfg = GomEnvCfg()
         for key, value in saved["settings"].items():
             setattr(cfg, key, value)
