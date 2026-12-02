@@ -1,15 +1,17 @@
+> **Archived.** Written 17 November 2026 for the earlier slow-gait work. Current status: [README](../../README.md).
+
 # Next session: genuine stepping, then longer strides and higher speed
 
 ## Active priority: flat-floor recovery
 
 **Latest decision:** pause training while the user revises the hip-roll bracket.
-The [CAD spacing proposal](docs/experiments/hip-spacing-proposal.md) screens
+The [CAD spacing proposal](../../docs/experiments/hip-spacing-proposal.md) screens
 6 mm extra outward spacing per side. This is a hypothetical clearance estimate,
 not an applied or strength-validated redesign. On receipt of new CAD, audit the
 exported assembly and dynamics before resuming the feasibility work below.
 
 User resumed work on November 17: make flat walking reliable before home terrain.
-Recovery update: [bounded flat-floor tests](docs/experiments/flat-recovery.md)
+Recovery update: [bounded flat-floor tests](../../docs/experiments/flat-recovery.md)
 identify inward hip/thigh interference during larger weight shifts. An
 asymmetric target guard prevents the early contact terminations in the tested
 grid, but no candidate achieves repeatable alternating stepping. Preserve the
@@ -22,7 +24,7 @@ support pose is not enough, and a single marginal left landing is not progress
 to a harder task. Do not disable the collision pair: the supplied visual meshes
 also intersect at larger inward angles. No URDF/STL or motor-limit edits were made.
 
-The [stall audit](docs/experiments/walking-stall-diagnosis.md) supersedes the older
+The [stall audit](../../docs/experiments/walking-stall-diagnosis.md) supersedes the older
 ablation proposals below. No further blind PPO extensions. Keep BAM disabled,
 the supplied motor limits unchanged, and existing policy/source hashes intact.
 
@@ -60,7 +62,7 @@ trials fall at approximately 3.3 seconds with zero qualified landings. No speed 
 stride progression is authorized by these results. Next isolate a smaller,
 joint-rate-feasible lift-and-land sequence with negligible fore-aft motion and
 test shorter single support / longer double support, auditing support-knee
-saturation and torso pitch. See [the session report](docs/experiments/stepping-v5-diagnostics.md).
+saturation and torso pitch. See [the session report](../../docs/experiments/stepping-v5-diagnostics.md).
 
 ## 1. Objective and starting point
 
@@ -70,7 +72,7 @@ Completed: 100 updates / 1,638,400 transitions in 214.44 s. Three flat trials
 survive 12 seconds but advance only 7.6–9.2 mm, with zero qualified landings and
 less than 0.224 mm maximum sole clearance. No walking improvement. Stop this
 ablation; return to supported weight-transfer / single lift-land dynamics before
-another long PPO run. See [v7A results](docs/experiments/reference-weight-v7a.md).
+another long PPO run. See [v7A results](../../docs/experiments/reference-weight-v7a.md).
 Matched home metrics are identical. Single flat/home videos, an eight-second
 16-robot exploration video, all evaluation metrics, and a replayable checkpoint
 are preserved. The grid has zero falls but mostly stands; no optimizer updates
@@ -107,7 +109,7 @@ validated actuator model is acceptable. Do not wait until hardware deployment to
 introduce materially different actuator dynamics into the policy's training.
 
 The user requested BAM to reduce future sim-to-real mismatch. The experimental
-[XL330 M1 adapter](docs/experiments/bam-actuators.md) is opt-in; XC330 joints stay
+[XL330 M1 adapter](../../docs/experiments/bam-actuators.md) is opt-in; XC330 joints stay
 on their provisional controller. Equation parity alone is not calibration. The
 first 5 V / firmware-gain-400 standing trial falls at 1.32 s, so do not start long
 walking training or replace the baseline until actuator/standing gates pass.
@@ -178,9 +180,9 @@ Workspace: `/home/mjcha/snu-gom`. Baseline revision: `da2ced7`.
 - Provisional limits remain 0.15 N·m and 1 rad/s. Observed speed reached 3.22 rad/s;
   configured speed limits are not established hard physical bounds.
 
-Read first: [latest experiment](docs/experiments/support-v4.md),
-[setup/reproduction](HEADLESS_TRAINING.md), and
-[full curriculum](WALKING_TRAINING_PLAN.md).
+Read first: [latest experiment](../../docs/experiments/support-v4.md),
+[setup/reproduction](../../HEADLESS_TRAINING.md), and
+[full curriculum](../../WALKING_TRAINING_PLAN.md).
 
 ## 2. Preserve the baseline and establish diagnostics
 

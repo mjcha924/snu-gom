@@ -1,0 +1,19 @@
+# Experiment reports / 실험 보고서
+
+Newest first. All results are **simulation only** unless a report says otherwise. / 최신순. 별도 표시가 없으면 모두 시뮬레이션 결과입니다.
+
+| Report | What it shows | Robot |
+| --- | --- | --- |
+| [v2_direct walking](v2-direct-walking.md) | Current best walk: level, turns by angle, resists small pushes | v2_direct, v2_direct_rom |
+| [Hardware readiness](hardware-readiness-v2.md) | Motor models, randomization, carpet edge, failed get-up attempts | v2 |
+| [Dynamic walking](dynamic-walking-v2.md) | First alternating steps, turning, steering | v2 |
+| [BAM actuators](bam-actuators.md) | XL330 motor model adapter | v1 |
+| [Hip spacing proposal](hip-spacing-proposal.md) | Clearance idea, not applied | v1 |
+| [Flat-floor recovery](flat-recovery.md) | Why scripted weight shifts failed | v1 |
+| [Walking stall diagnosis](walking-stall-diagnosis.md) | Why early rewards favoured standing | v1 |
+| [Reduced imitation weight (v7A)](reference-weight-v7a.md) | Near-standing, not walking | v1 |
+| [Stepping v5 diagnostics](stepping-v5-diagnostics.md) | One foot lifts, then falls | v1 |
+| [Support v4](support-v4.md) · [Stepping v2](stepping-v2.md) | Earlier guided stepping | v1 |
+| [First Isaac baseline](isaac-headless-baseline.md) | Slides without lifting its feet | v1 |
+
+New report: copy [TEMPLATE.md](TEMPLATE.md).
