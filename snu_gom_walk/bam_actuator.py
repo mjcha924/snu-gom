@@ -96,11 +96,12 @@ def verify_bam_runtime(robot, parameters):
 
 # ---- v2 "hardware" motor model: firmware-P Dynamixel equations for every actuated joint ----------------
 # XL330-M288-T: pinned BAM M1 fit (Rhoban). XC330-M288-T: no BAM fit exists; same equations with constants
-# derived from the datasheet (5 V: ~0.92 N·m stall, ~65 rpm = 6.8 rad/s no load) and XL330 friction/armature
-# scaled by the torque ratio. The XC330 numbers are ESTIMATES, not identified parameters.
+# derived from the XC330-M288-T datasheet (5 V: 0.93 N·m stall, 81 rpm = 8.48 rad/s no load) and XL330 friction/armature
+# scaled by the torque ratio. The XC330 numbers are ESTIMATES, not identified parameters. Runs before 2026-12-02
+# used 0.92 N·m / 6.8 rad/s, which are the XC330-T288 figures at 11.1 V (a different, 12 V motor).
 XC330_ESTIMATE = {
-    "kt": 5.0 / 6.8, "R": (5.0 / 6.8) * 5.0 / 0.92, "armature": 0.0016 * 0.92 / 0.537,
-    "friction_base": 0.019 * 0.92 / 0.537, "friction_viscous": 0.0039 * 0.92 / 0.537,
+    "kt": 5.0 / 8.48, "R": (5.0 / 8.48) * 5.0 / 0.93, "armature": 0.0016 * 0.93 / 0.537,
+    "friction_base": 0.019 * 0.93 / 0.537, "friction_viscous": 0.0039 * 0.93 / 0.537,
     "model": "m1-equations, datasheet-scaled estimate", "actuator": "xc330",
 }
 
@@ -173,8 +174,8 @@ def configure_hardware_actuators(cfg, model, joint_names, xl330_parameters, volt
 
     cfg.robot.actuators = {
         "xl330_bam_m1": group(xl, xl330_parameters, True, 0.6, 12.0),
-        "xc330_estimate": group(xc, XC330_ESTIMATE, False, 1.0, 7.5),
+        "xc330_estimate": group(xc, XC330_ESTIMATE, False, 1.0, 9.3),
     }
     limits = {n: (0.52, 10.8) for n in xl}
-    limits.update({n: (0.92, 6.8) for n in xc})
+    limits.update({n: (0.93, 8.48) for n in xc})
     return limits
