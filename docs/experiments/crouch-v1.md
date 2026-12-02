@@ -38,8 +38,8 @@ Training pushes went up to 0.2 m/s, and this task has no reward for stepping to 
 
 ![Walk, stop, crouch, stand up, walk again](../media/walk-crouch-walk.gif)
 
-`tools/skill_switch.py` runs the [rom-walk-v1](../../policies/rom-walk-v1/README.md) walk, stops, crouches 49 mm, stands up and walks on
-by swapping the two saved policies. Physics on a flat floor, randomized as in training.
+*`rom_walk_d` (rom-walk-v2) in the clip.* `tools/skill_switch.py` runs a walk, stops, crouches 49 mm, stands up and walks on
+by swapping the two saved policies. The first four rows use [rom-walk-v1](../../policies/rom-walk-v1/README.md). Physics on a flat floor, randomized as in training.
 
 | At each switch | Robots that finished the whole route |
 | --- | --- |
@@ -47,6 +47,8 @@ by swapping the two saved policies. Physics on a flat floor, randomized as in tr
 | Cross-fade the joint targets over 0.4 s | 126 of 128 |
 | Cross-fade over 1.0 s, first seed | 127 of 128 |
 | Cross-fade over 1.0 s, two other seeds | 512 of 512 |
+| Same with [rom-walk-v2](../../policies/rom-walk-v2/README.md), two seeds | 510 of 512 |
+| Curved-foot test robot (`paw_walk_d` and its own crouch), two seeds | 504 of 512 |
 
 The falls in the one-step swap were all forward, right after the switch to the crouch policy, and they also happened when the robot
 was told to stay standing. The crouch policy alone survived 128 of 128 randomized robots, so the cause was the jump from the walk's

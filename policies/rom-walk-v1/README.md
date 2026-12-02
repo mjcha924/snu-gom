@@ -1,6 +1,6 @@
 # ROM walk v1 (0.13 m/s)
 
-Research checkpoint, **simulation only, not run on hardware**. Walks at 0.13 m/s, turns in place by a commanded angle and stops.
+Research checkpoint, **simulation only, not run on hardware**. Walks at 0.13 m/s (0.55 s cycle), turns in place by a commanded angle and stops.
 Results: [v2_direct walking](../../docs/experiments/v2-direct-walking.md).
 
 Trained on `v2_direct_rom`, 500 updates starting from `v2_direct_stride_b`, with the corrected XC330-M288-T motor model. The

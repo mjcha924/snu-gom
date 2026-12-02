@@ -114,7 +114,7 @@ These ranges are planning guesses, not measurements of the real robot.
 | 5. Steering | Turning and heading commands from the first stage; turns tied to footsteps | Heading error 0.4° in 20 s at the 6 mm rug stage | [Code](../snu_gom_walk/env.py) |
 | 6. New torso | Fine-tuned for `v2_direct`, the direct-mount torso | ±4.7° roll, 1.96 m in 20 s | [v2_direct walking](experiments/v2-direct-walking.md) |
 | **7. `cadence`** | Strong tilt penalty and a faster 0.55 s gait cycle | **±1.8° roll**, 2.01 m in 20 s, turns of 30/45/90° gave 30.0/43.8/90.6° | [v2_direct walking](experiments/v2-direct-walking.md) |
-| **8. Faster walk and crouch** | 0.13 m/s walk on `v2_direct_rom`, separate crouch policy, and a 1 s cross-fade to switch between them | 2.58 m in 20 s, ±1.9° roll; 639 of 640 randomized robots finished walk → crouch → walk | [v2_direct walking](experiments/v2-direct-walking.md), [crouch](experiments/crouch-v1.md) |
+| **8. Faster walk and crouch** | 0.13 m/s walk on `v2_direct_rom`, separate crouch policy, and a 1 s cross-fade to switch between them | 2.54 m in 20 s, ±1.0° roll in a demo run; 510 of 512 randomized robots finished walk → crouch → walk | [v2_direct walking](experiments/v2-direct-walking.md), [crouch](experiments/crouch-v1.md) |
 
 Stages 4–8 start from earlier weights instead of from scratch, except the crouch, which was trained from scratch. The ± roll figures are 1.41 × RMS, so 7° RMS in stage 3 is about
 ±10°. The stages used different robots and floors, so treat the trend as approximate.
@@ -167,7 +167,7 @@ More: [detailed BD-X and Olaf guide](PAPER_NOTES_BD-X_OLAF.md) · [full reading 
 ## Next
 
 1. Decide the foot. The recent walks stand on a flat contact box, not on the curved paw ([details](experiments/v2-direct-walking.md#foot-contact-shape)). A curved-foot version is being tested.
-2. Longer strides (0.65 s gait cycle) at 0.13 m/s, being trained.
+2. Better turns: the flattest walk misses 45° and 90° by about 3–4°.
 3. A crouch that can step to recover from front and back pushes; more push training alone did not help.
 4. Getting up, once there is a shell model.
 5. Before any hardware test: measure the real motors, set P to about 3200 and D to 0 to match the simulation, and check current and temperature.

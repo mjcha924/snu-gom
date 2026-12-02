@@ -33,9 +33,9 @@ changes at once, so this does not show which change mattered. See
 
 ## Runs after it
 
-![0.13 m/s walk, turns and stop on v2_direct_rom](../media/walk13.gif)
+![0.13 m/s walk, turns and stop on v2_direct_rom](../media/walk-flat.gif)
 
-*`rom_walk_a` at 0.13 m/s, recorded Isaac Sim 5.1 physics replayed in Isaac Sim 6.2; the head shell is for display.*
+*`rom_walk_d` at 0.13 m/s, recorded Isaac Sim 5.1 physics replayed in Isaac Sim 6.2; the head shell is for display.*
 
 | Run | Robot, foot | Command | Demo speed | Roll | Straight walk | Turns (commanded → measured, °) | Push standing (f/b/l/r) | Push walking (f/b/l/r) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -43,13 +43,22 @@ changes at once, so this does not show which change mattered. See
 | `v2_direct_stride_b` | v2_direct, flat | 0.13 | 0.125 | ±1.7° | 2.51 m in 20 s, +23 mm | 45/60 → 50.5/65.0 | 0.4/0.3/0.6/0.6 | 0.4/0.5/0.5/0.6 |
 | **`rom_walk_a`** ([policy](../../policies/rom-walk-v1/README.md)) | v2_direct_rom, flat | 0.13 | 0.131 | ±1.9° | 2.58 m in 20 s, +29 mm | 30/45/60/90/−90 → 28.1/48.3/64.3/88.6/−85.4 | 0.4/0.4/0.6/0.6 | 0.5/0.4/0.5/0.6 |
 | `rom_walk_b` | v2_direct_rom, flat | 0.16 | 0.157 | ±2.0° | 2.32 m in 15 s, +53 mm | 30/45/60/90/−90 → 28.6/48.6/65.1/88.8/−82.6 | 0.4/0.3/0.6/0.6 | 0.5/0.4/0.5/0.6 |
+| `rom_walk_c` (0.65 s cycle) | v2_direct_rom, flat | 0.13 | 0.126 | ±1.8° | 2.52 m in 20 s, +48 mm | 30/45/60/90/−90 → 35.9/41.3/64.8/87.2/−88.1 | 0.4/0.5/0.6/0.6 | 0.5/0.5/0.4/0.6 |
+| **`rom_walk_d`** (+ stronger tilt penalty, [policy](../../policies/rom-walk-v2/README.md)) | v2_direct_rom, flat | 0.13 | 0.126 | **±1.0°** | 2.54 m in 20 s, +55 mm | 30/45/60/90/−90 → 33.5/42.4/63.0/86.0/−88.6 | 0.4/0.3/0.6/0.6 | 0.5/0.4/0.5/0.6 |
 | `paw_walk_a` | v2_direct_paw, curved | 0.13 | 0.131 | ±2.0° | 2.62 m in 20 s, −75 mm | 30/45/60/90/−90 → 32.5/48.1/59.4/87.6/−93.8 | 0.4/0.6/0.5/0.5 | 0.5/0.5/0.5/0.6 |
 | `paw_walk_b` | v2_direct_paw, curved | 0.16 | 0.159 | ±2.0° | 2.34 m in 15 s, +46 mm | 30/45/60/90/−90 → 28.3/48.2/62.4/89.6/−81.6 | 0.6/0.6/0.5/0.5 | 0.5/0.4/0.5/0.6 |
+| `paw_walk_c` (0.65 s cycle) | v2_direct_paw, curved | 0.13 | 0.137 | ±1.9° | 2.05 m in 15 s, −33 mm | 30/45/60/90/−90 → 29.9/42.3/62.7/87.4/−92.2 | 0.5/0.2/0.5/0.5 | 0.6/0.6/0.4/0.5 |
+| `paw_walk_d` (+ stronger tilt penalty) | v2_direct_paw, curved | 0.13 | 0.132 | ±1.5° | 2.00 m in 15 s, +20 mm | 30/45/60/90/−90 → 29.4/52.0/69.0/98.9/−92.0 | 0.5/0.5/0.5/0.5 | 0.5/0.5/0.6/0.5 |
+| `paw_walk_e` (0.65 s cycle) | v2_direct_paw, curved | 0.16 | 0.157 | ±1.8° | 2.34 m in 15 s, +20 mm | 30/45/60/90/−90 → 29.5/42.3/59.9/87.0/−96.0 | 0.4/0.5/0.5/0.5 | 0.6/0.4/0.4/0.6 |
 
 Pushes are the largest sudden torso speed change in m/s survived (0.1–0.6 tested, one trial each). Straight walks are 10 of 10 survived.
-0.16 m/s runs are tested for 15 s because a 20 s walk reaches the back wall of the home scene (2.76 m) and ends the trial there. Roll and
+Some runs are tested for 15 s because a 20 s walk reaches the back wall of the home scene (2.76 m) and ends the trial there. Roll and
 speed are from one demo route each. Runs tried and not listed: `v2_direct_polish_a` (flatter, but 30° became 40°) and
 `v2_direct_stride_a` (0.65 s gait cycle: ±1.2° roll at 0.091 m/s, 1.87 m in 20 s).
+
+**Longer strides and less roll.** A 0.65 s cycle instead of 0.55 s lengthens the stride (speed × cycle) from about 72 to 82–89 mm at
+0.13 m/s. Adding the stronger tilt penalty cut the roll on the flat foot to ±1.0° in one demo run, with turns off by up to 4.0° (45° to 42.4°,
+90° to 86.0°). On the curved foot it reached ±1.5° but overshot turns by up to 9°.
 
 ## Foot contact shape
 
