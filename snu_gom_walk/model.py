@@ -21,6 +21,10 @@ MODELS = {
     # (sole pad + rim hull) instead of the v2 paw shell. 1.245 kg. See snu_gom_description/docs/v2_direct/.
     "v2_direct": dict(urdf="snu_gom_description/urdf/snu_gom_v2_direct_relative.urdf",
                       config="snu_gom_description/config/v2_direct"),
+    # v2_direct_rom (2026-12-02): v2_direct with pitch joint limits from CAD clearance instead of the preview
+    # placeholders. Geometry, masses and motors are identical. See snu_gom_description/docs/v2_direct_rom/CHANGES.md.
+    "v2_direct_rom": dict(urdf="snu_gom_description/urdf/snu_gom_v2_direct_rom_relative.urdf",
+                          config="snu_gom_description/config/v2_direct_rom"),
 }
 MODEL_VERSION = os.environ.get("SNU_GOM_MODEL", "v2")
 if MODEL_VERSION not in MODELS:

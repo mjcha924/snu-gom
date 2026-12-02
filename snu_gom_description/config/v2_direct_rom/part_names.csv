@@ -1,0 +1,83 @@
+raw_link,part,rigid_link,kind,side,raw_mesh,x_mm,y_mm,z_mm,volume_cm3,description
+board_1__board,bno085_imu,base_link,electronics,,Board_1__Board.stl,-5.10,0.00,-90.22,0.8489,BNO085 IMU breakout
+xl330_m288_t1_1__body1_2,left_hip_yaw_motor,base_link,leg_motor,left,xl330_m288_t1_1__Body1.stl,-6.75,17.50,-124.92,14.9282,"Left hip yaw servo, bolted to pelvis bridge"
+part_1_3,left_shoulder_bracket,base_link,printed_part,left,Part_1_2.stl,0.32,43.91,0.11,11.6845,"Shoulder bracket on torso neck platform, tilted 30 deg"
+xl3302_v1_1__body1,left_shoulder_motor,base_link,arm_motor,left,xl3302_v1_1__Body1.stl,-0.35,56.16,12.90,14.9282,Left shoulder servo
+00_fixed_base,neck_base_plate,base_link,printed_part,,_00_fixed_base.stl,-0.00,-1.35,3.00,20.3535,Neck yaw motor base plate on top of the torso
+root,neck_yaw_motor_part_00,base_link,neck_motor_component,,_13_lower_XL330_12.stl,0.00,-2.19,11.25,0.8803,Fragment of the neck yaw XL330 (CAD exports it as many bodies)
+01_lower_xl330_00,neck_yaw_motor_part_01,base_link,neck_motor_component,,_01_lower_XL330_00.stl,0.01,-7.38,20.78,9.5464,Fragment of the neck yaw XL330 (CAD exports it as many bodies)
+02_lower_xl330_01,neck_yaw_motor_part_02,base_link,neck_motor_component,,_02_lower_XL330_01.stl,0.03,-8.08,29.67,2.0720,Fragment of the neck yaw XL330 (CAD exports it as many bodies)
+03_lower_xl330_02,neck_yaw_motor_part_03,base_link,neck_motor_component,,_03_lower_XL330_02.stl,0.02,-7.70,10.76,2.5952,Fragment of the neck yaw XL330 (CAD exports it as many bodies)
+04_lower_xl330_03,neck_yaw_motor_part_04,base_link,neck_motor_component,,_04_lower_XL330_03.stl,0.00,-0.00,32.70,0.5761,Fragment of the neck yaw XL330 (CAD exports it as many bodies)
+05_lower_xl330_04,neck_yaw_motor_part_05,base_link,neck_motor_component,,_05_lower_XL330_04.stl,0.00,8.29,10.36,0.0316,Fragment of the neck yaw XL330 (CAD exports it as many bodies)
+06_lower_xl330_05,neck_yaw_motor_part_06,base_link,neck_motor_component,,_06_lower_XL330_05.stl,8.40,4.50,20.75,0.0403,Fragment of the neck yaw XL330 (CAD exports it as many bodies)
+07_lower_xl330_06,neck_yaw_motor_part_07,base_link,neck_motor_component,,_07_lower_XL330_06.stl,-8.40,4.50,20.75,0.0403,Fragment of the neck yaw XL330 (CAD exports it as many bodies)
+08_lower_xl330_07,neck_yaw_motor_part_08,base_link,neck_motor_component,,_08_lower_XL330_07.stl,4.90,-22.90,20.75,0.0403,Fragment of the neck yaw XL330 (CAD exports it as many bodies)
+09_lower_xl330_08,neck_yaw_motor_part_09,base_link,neck_motor_component,,_09_lower_XL330_08.stl,-8.40,-19.40,20.55,0.0403,Fragment of the neck yaw XL330 (CAD exports it as many bodies)
+_autosave_bcm17_a01_e001_rev_b_pcb,openrb150_controller,base_link,electronics,,_autosave_BCM17_A01_E001_Rev_B_PCB.stl,18.40,-0.00,-85.20,2.5003,ROBOTIS OpenRB-150 board
+trunk_base_躯干底座_1__body1,pelvis_bridge,base_link,printed_part,,trunk_base______1__Body1.stl,-4.52,0.00,-135.87,1.4151,Pelvis plate carrying both hip yaw motors
+pcb__rpi4modelb__cornerradius,raspberry_pi_board,base_link,electronics,,PCB__RPi4ModelB__CornerRadius.stl,-29.80,5.57,-59.28,7.5062,Raspberry Pi 4 Model B
+respeaker_lite_v1_1_pcb,respeaker_board,base_link,electronics,,ReSpeaker_Lite_v1_1_PCB.stl,18.30,-7.31,-51.25,4.1652,ReSpeaker Lite audio board
+xl330_m288_t1_1__body1_1,right_hip_yaw_motor,base_link,leg_motor,right,xl330_m288_t1_1__Body1.stl,-6.75,-17.50,-124.92,14.9282,"Right hip yaw servo, bolted to pelvis bridge"
+part_1,right_shoulder_bracket,base_link,printed_part,right,Part_1.stl,0.32,-43.91,0.11,11.6845,"Shoulder bracket on torso neck platform, tilted 30 deg"
+xl3302_v1_1__body1_1,right_shoulder_motor,base_link,arm_motor,right,xl3302_v1_1__Body1.stl,-0.25,-56.28,12.97,14.9282,Right shoulder servo
+03_center_riser_and_crossbar,torso_center_riser,base_link,printed_part,,_03_center_riser_and_crossbar.stl,-8.00,0.00,-110.86,23.3401,Lower torso riser and crossbar
+06_electronics_shelves_rear_brace,torso_electronics_shelves,base_link,printed_part,,_06_electronics_shelves_rear_brace.stl,-7.43,0.00,-64.31,34.5833,Electronics shelves and rear brace
+04_right_torso_rail,torso_left_rail,base_link,printed_part,,_04_right_torso_rail.stl,-11.06,30.00,-54.24,22.0431,Torso left side rail (CAD name 04_right_torso_rail uses viewer-relative side)
+05_neck_platform,torso_neck_platform,base_link,printed_part,,_05_neck_platform.stl,0.05,0.00,-2.50,22.9911,Top torso platform; carries neck base and shoulder brackets
+04_left_torso_rail,torso_right_rail,base_link,printed_part,,_04_left_torso_rail.stl,-11.06,-30.00,-54.24,22.0431,Torso right side rail (CAD name 04_left_torso_rail uses viewer-relative side)
+21_original_detail_2,head_left_ear,head_link,printed_part,,_21_original_detail_2.stl,1.25,38.14,125.95,2.5476,Head left ear
+20_original_detail_1,head_nose,head_link,printed_part,,_20_original_detail_1.stl,76.72,2.41,81.59,0.2295,Nose
+17_pitch_bracket,head_pitch_bracket,head_link,printed_part,,_17_pitch_bracket.stl,-0.02,8.57,79.22,10.8843,Neck pitch output bracket
+19_original_detail_0,head_right_ear,head_link,printed_part,,_19_original_detail_0.stl,3.59,-37.59,125.95,2.5476,Head right ear
+18_hollow_mascot_head,head_shell,head_link,printed_part,,_18_hollow_mascot_head.stl,9.77,1.21,93.42,85.5543,Hollow bear head shell
+part_1_1,left_arm,left_arm_link,printed_part,left,Part_1_1.stl,-9.28,83.45,3.67,10.8771,"Arm, swings about the shoulder servo axis"
+right_1__body1,left_foot_plate,left_foot_link,printed_part,left,right_1__Body1.stl,1.31,45.35,-289.32,49.0258,Foot plate on ankle pitch output
+shell0,left_paw_shell,left_foot_link,printed_part,left,shell0.stl,2.38,45.19,-292.52,78.3416,"Bear paw shell over the foot; lowest point, i.e. ground contact"
+xl3302_1__body1,left_hip_pitch_motor,left_hip_roll_link,leg_motor,left,xl3302_1__Body1.stl,-13.74,48.22,-151.91,14.9282,Left hip pitch servo
+pitch2_1__body1,left_hip_roll_to_pitch_link,left_hip_roll_link,printed_part,left,pitch2_1__Body1.stl,-30.14,35.26,-151.84,3.3580,"Green hip roll->pitch link; v2 = revised STEP, 6 mm longer"
+bearing_roll_轴承滚轮_1__body1,left_hip_roll_bearing_plate,left_hip_yaw_link,printed_part,left,bearing_roll______1__Body1.stl,-25.68,17.49,-158.03,0.6261,Printed bearing plate opposite the hip roll horn
+xl330_m288_t1_1__body1_3,left_hip_roll_motor,left_hip_yaw_link,leg_motor,left,xl330_m288_t1_1__Body1.stl,-14.73,17.49,-158.94,14.9282,Left hip roll servo
+轴承16_22_4_1__body1,left_hip_yaw_bearing,left_hip_yaw_link,bearing,left,__16_22_4_1__Body1.stl,-14.00,17.50,-138.19,0.5337,16x22x4 mm bearing on hip yaw output
+errored_part2___솔리드_모서리_v1_1__body1_1,left_hip_yaw_to_roll_bracket,left_hip_yaw_link,printed_part,left,errored_part2___________v1_1__Body1.stl,-9.38,17.50,-143.24,2.8315,"Bracket from hip yaw output to hip roll servo (CAD name ""errored_part2"")"
+xl3302_v1_2__body1,left_ankle_pitch_motor,left_shank_link,leg_motor,left,xl3302_v1_2__Body1.stl,-6.23,45.47,-269.93,14.9282,Left ankle pitch servo
+link_v2_v3_2__body1,left_shank_inner_plate,left_shank_link,printed_part,left,link_v2_v3_2__Body1.stl,-6.74,32.70,-239.21,3.1798,Shank side plate
+link_v2_v3_3__body1_2,left_shank_outer_plate,left_shank_link,printed_part,left,link_v2_v3_3__Body1.stl,-6.73,60.52,-238.99,3.1798,Shank side plate
+link_to_link_v1_1__body1_1,left_shank_spacer,left_shank_link,printed_part,left,link_to_link_v1_1__Body1.stl,-6.76,46.65,-234.32,2.9824,Shank spacer between side plates
+xl3302_v1_1__body1_2,left_knee_pitch_motor,left_thigh_link,leg_motor,left,xl3302_v1_1__Body1_1.stl,-6.94,47.40,-207.30,14.9282,Left knee pitch servo
+link_v2_v3_1__body1,left_thigh_inner_plate,left_thigh_link,printed_part,left,link_v2_v3_1__Body1.stl,-6.83,34.62,-176.57,3.1798,Thigh side plate
+link_v2_v3_3__body1,left_thigh_outer_plate,left_thigh_link,printed_part,left,link_v2_v3_3__Body1.stl,-6.83,62.44,-176.80,3.1798,Thigh side plate
+link_to_link_v1_1__body1,left_thigh_spacer,left_thigh_link,printed_part,left,link_to_link_v1_1__Body1.stl,-6.75,48.57,-171.68,2.9824,Thigh spacer between side plates
+22_upper_xl330_00,neck_pitch_motor_part_01,neck_yaw_link,neck_motor_component,,_22_upper_XL330_00.stl,-0.21,7.22,56.42,9.5464,Fragment of the neck pitch XL330
+23_upper_xl330_01,neck_pitch_motor_part_02,neck_yaw_link,neck_motor_component,,_23_upper_XL330_01.stl,0.08,-1.67,55.72,2.0720,Fragment of the neck pitch XL330
+24_upper_xl330_02,neck_pitch_motor_part_03,neck_yaw_link,neck_motor_component,,_24_upper_XL330_02.stl,-0.51,17.03,56.10,2.5952,Fragment of the neck pitch XL330
+25_upper_xl330_03,neck_pitch_motor_part_04,neck_yaw_link,neck_motor_component,,_25_upper_XL330_03.stl,0.15,-4.70,64.00,0.5761,Fragment of the neck pitch XL330
+26_upper_xl330_04,neck_pitch_motor_part_05,neck_yaw_link,neck_motor_component,,_26_upper_XL330_04.stl,-0.55,17.63,72.09,0.0316,Fragment of the neck pitch XL330
+27_upper_xl330_05,neck_pitch_motor_part_06,neck_yaw_link,neck_motor_component,,_27_upper_XL330_05.stl,8.17,7.51,68.30,0.0403,Fragment of the neck pitch XL330
+28_upper_xl330_06,neck_pitch_motor_part_07,neck_yaw_link,neck_motor_component,,_28_upper_XL330_06.stl,-8.62,6.99,68.30,0.0403,Fragment of the neck pitch XL330
+29_upper_xl330_07,neck_pitch_motor_part_08,neck_yaw_link,neck_motor_component,,_29_upper_XL330_07.stl,4.67,7.40,40.90,0.0403,Fragment of the neck pitch XL330
+30_upper_xl330_08,neck_pitch_motor_part_09,neck_yaw_link,neck_motor_component,,_30_upper_XL330_08.stl,-8.62,6.99,44.40,0.0403,Fragment of the neck pitch XL330
+31_upper_xl330_09,neck_pitch_motor_part_10,neck_yaw_link,neck_motor_component,,_31_upper_XL330_09.stl,0.08,-2.69,64.00,0.0686,Fragment of the neck pitch XL330
+32_upper_xl330_10,neck_pitch_motor_part_11,neck_yaw_link,neck_motor_component,,_32_upper_XL330_10.stl,-0.65,20.94,64.00,0.4638,Fragment of the neck pitch XL330
+33_upper_xl330_11,neck_pitch_motor_part_12,neck_yaw_link,neck_motor_component,,_33_upper_XL330_11.stl,-0.62,20.05,64.00,0.0653,Fragment of the neck pitch XL330
+34_upper_xl330_12,neck_pitch_motor_part_13,neck_yaw_link,neck_motor_component,,_34_upper_XL330_12.stl,-0.57,18.48,64.00,0.0686,Fragment of the neck pitch XL330
+35_upper_xl330_13,neck_pitch_motor_part_14,neck_yaw_link,neck_motor_component,,_35_upper_XL330_13.stl,7.31,12.53,54.80,0.1070,Fragment of the neck pitch XL330
+36_upper_xl330_14,neck_pitch_motor_part_15,neck_yaw_link,neck_motor_component,,_36_upper_XL330_14.stl,-8.07,12.05,54.80,0.1070,Fragment of the neck pitch XL330
+16_yaw_carrier,neck_yaw_carrier,neck_yaw_link,printed_part,,_16_yaw_carrier.stl,-0.23,7.37,41.61,10.1793,Neck yaw output carrier
+part_1_2,right_arm,right_arm_link,printed_part,right,Part_1_1.stl,-5.66,-83.50,3.70,10.8771,"Arm, swings about the shoulder servo axis"
+right_1__body1_1,right_foot_plate,right_foot_link,printed_part,right,right_1__Body1_1.stl,0.64,-51.01,-288.99,49.0259,Foot plate on ankle pitch output
+shell0_1,right_paw_shell,right_foot_link,printed_part,right,shell0.stl,1.20,-51.14,-292.49,78.3416,"Bear paw shell over the foot; lowest point, i.e. ground contact"
+pitch1_1__body1,right_hip_pitch_motor,right_hip_roll_link,leg_motor,right,pitch1_1__Body1.stl,-13.78,-48.23,-151.68,14.9282,Right hip pitch servo
+xl330_1__body1,right_hip_roll_to_pitch_link,right_hip_roll_link,printed_part,right,xl330_1__Body1.stl,-30.16,-35.25,-151.69,3.3580,"Green hip roll->pitch link; v2 = revised STEP, 6 mm longer"
+bearing_roll_轴承滚轮_1__body1_1,right_hip_roll_bearing_plate,right_hip_yaw_link,printed_part,right,bearing_roll______1__Body1.stl,-25.68,-17.49,-158.03,0.6261,Printed bearing plate opposite the hip roll horn
+xl330_m288_t1_1__body1,right_hip_roll_motor,right_hip_yaw_link,leg_motor,right,xl330_m288_t1_1__Body1.stl,-14.73,-17.50,-158.94,14.9282,Right hip roll servo
+轴承16_22_4_1__body1_1,right_hip_yaw_bearing,right_hip_yaw_link,bearing,right,__16_22_4_1__Body1.stl,-14.00,-17.50,-138.19,0.5337,16x22x4 mm bearing on hip yaw output
+errored_part2___솔리드_모서리_v1_1__body1,right_hip_yaw_to_roll_bracket,right_hip_yaw_link,printed_part,right,errored_part2___________v1_1__Body1.stl,-9.38,-17.50,-143.24,2.8315,"Bracket from hip yaw output to hip roll servo (CAD name ""errored_part2"")"
+xl3302_v1_4__body1,right_ankle_pitch_motor,right_shank_link,leg_motor,right,xl3302_v1_4__Body1.stl,-7.06,-51.03,-269.73,14.9282,Right ankle pitch servo
+link_v2_v3_3__body1_3,right_shank_inner_plate,right_shank_link,printed_part,right,link_v2_v3_3__Body1.stl,-7.34,-36.24,-239.11,3.1798,Shank side plate
+link_v2_v3_6__body1,right_shank_outer_plate,right_shank_link,printed_part,right,link_v2_v3_6__Body1.stl,-7.28,-64.07,-239.20,3.1798,Shank side plate
+link_to_link_v1_1__body1_2,right_shank_spacer,right_shank_link,printed_part,right,link_to_link_v1_1__Body1.stl,-7.30,-50.16,-233.58,2.9824,Shank spacer between side plates
+xl3302_v1_3__body1,right_knee_pitch_motor,right_thigh_link,leg_motor,right,xl3302_v1_3__Body1.stl,-7.35,-49.63,-207.07,14.9282,Right knee pitch servo
+link_v2_v3_3__body1_1,right_thigh_inner_plate,right_thigh_link,printed_part,right,link_v2_v3_3__Body1.stl,-7.02,-34.84,-176.46,3.1798,Thigh side plate
+link_v2_v3_5__body1,right_thigh_outer_plate,right_thigh_link,printed_part,right,link_v2_v3_5__Body1.stl,-6.96,-62.67,-176.55,3.1798,Thigh side plate
+link_to_link_v1_1__body1_3,right_thigh_spacer,right_thigh_link,printed_part,right,link_to_link_v1_1__Body1.stl,-6.86,-48.76,-170.93,2.9824,Thigh spacer between side plates
