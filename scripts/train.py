@@ -27,7 +27,8 @@ def main():
     from isaaclab.app import AppLauncher
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("--task", choices=["stand", "walk", "getup"], default="walk")
+    parser.add_argument("--task", choices=["stand", "walk", "getup", "crouch"], default="walk")
+    parser.add_argument("--crouch-max-drop", type=float, default=0.06, help="crouch: deepest commanded body drop in metres")
     parser.add_argument("--getup-curriculum", action="store_true", help="getup: reverse curriculum from mid-fall tilts to lying")
     parser.add_argument("--getup-advance", type=float, default=0.5, help="getup curriculum: success rate needed to raise the tilt level")
     parser.add_argument("--getup-strong", action="store_true", help="getup: near-datasheet stall torques (XC330 0.8, XL330 0.45 N·m)")
@@ -317,6 +318,8 @@ def main():
             settings.update(lateral_hold=True, lateral_gain=cfg.lateral_gain, lateral_speed_cap=cfg.lateral_speed_cap)
         if args.task == "getup":
             settings.update(getup_strong=args.getup_strong, getup_curriculum=args.getup_curriculum, getup_advance=args.getup_advance, episode_length_s=6.0)
+        if args.task == "crouch":
+            settings.update(crouch_max_drop=args.crouch_max_drop, episode_length_s=12.0)
         if cfg.randomize:
             settings["randomize"] = True
             settings["randomize_disturbances"] = cfg.randomize_disturbances
@@ -384,6 +387,12 @@ def main():
             cfg.getup_advance = args.getup_advance
             cfg.episode_length_s = 6.0
             env = GomGetupEnv(cfg)
+        elif args.task == "crouch":
+            from snu_gom_walk.crouch import GomCrouchEnv
+
+            cfg.crouch_max_drop = args.crouch_max_drop
+            cfg.episode_length_s = 12.0
+            env = GomCrouchEnv(cfg)
         else:
             env = GomEnv(cfg)
         if env.bam_audit is not None:
