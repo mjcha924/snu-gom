@@ -96,18 +96,20 @@ def verify_bam_runtime(robot, parameters):
 
 # ---- v2 "hardware" motor model: firmware-P Dynamixel equations for every actuated joint ----------------
 # XL330-M288-T: pinned BAM M1 fit (Rhoban). XC330-M288-T: no BAM fit exists; same equations with constants
-# derived from the datasheet (5 V: ~0.92 N·m stall, ~65 rpm = 6.8 rad/s no load) and XL330 friction/armature
-# scaled by the torque ratio. The XC330 numbers are ESTIMATES, not identified parameters.
+# derived from the XC330-M288-T datasheet (5 V: 0.93 N·m stall, 81 rpm = 8.48 rad/s no load) and XL330 friction/armature
+# scaled by the torque ratio. The XC330 numbers are ESTIMATES, not identified parameters. Runs before 2026-12-02
+# used 0.92 N·m / 6.8 rad/s, which are the XC330-T288 figures at 11.1 V (a different, 12 V motor).
 XC330_ESTIMATE = {
-    "kt": 5.0 / 6.8, "R": (5.0 / 6.8) * 5.0 / 0.92, "armature": 0.0016 * 0.92 / 0.537,
-    "friction_base": 0.019 * 0.92 / 0.537, "friction_viscous": 0.0039 * 0.92 / 0.537,
+    "kt": 5.0 / 8.48, "R": (5.0 / 8.48) * 5.0 / 0.93, "armature": 0.0016 * 0.93 / 0.537,
+    "friction_base": 0.019 * 0.93 / 0.537, "friction_viscous": 0.0039 * 0.93 / 0.537,
     "model": "m1-equations, datasheet-scaled estimate", "actuator": "xc330",
 }
 
 
 class DynamixelModelActuator(ActuatorBase):
     """BAM M1 equations (duty = clamped firmware P on position error; DC motor with back-EMF), per-env
-    supply voltage (battery sag) sampled at reset within cfg.voltage_range."""
+    supply voltage (battery sag) sampled at reset within cfg.voltage_range, and optionally a per-env firmware
+    P gain sampled at reset within cfg.kp_range (absolute values; None keeps cfg.firmware_kp)."""
 
     def __init__(self, cfg, *args, **kwargs):
         if cfg.validated:
@@ -115,6 +117,7 @@ class DynamixelModelActuator(ActuatorBase):
         validate_operating_point(cfg.voltage, cfg.firmware_kp)
         super().__init__(cfg, *args, **kwargs)
         self.voltage = torch.full((self._num_envs, 1), float(cfg.voltage), device=self._device)
+        self.kp = torch.full((self._num_envs, 1), float(cfg.firmware_kp), device=self._device)
 
     def reset(self, env_ids):
         self.computed_effort[env_ids] = 0
@@ -124,10 +127,15 @@ class DynamixelModelActuator(ActuatorBase):
             ids = torch.as_tensor(env_ids, device=self._device) if not isinstance(env_ids, slice) else slice(None)
             count = self._num_envs if isinstance(ids, slice) else len(ids)
             self.voltage[ids] = self.cfg.voltage * (low + (high - low) * torch.rand(count, 1, device=self._device))
+        if self.cfg.kp_range is not None:
+            ids = torch.as_tensor(env_ids, device=self._device) if not isinstance(env_ids, slice) else slice(None)
+            count = self._num_envs if isinstance(ids, slice) else len(ids)
+            k_low, k_high = self.cfg.kp_range
+            self.kp[ids] = k_low + (k_high - k_low) * torch.rand(count, 1, device=self._device)
 
     def compute(self, control_action, joint_pos, joint_vel):
         p = self.cfg.parameters
-        duty = ((control_action.joint_positions - joint_pos) * self.cfg.firmware_kp * XL330_ERROR_GAIN).clamp(-1.0, 1.0)
+        duty = ((control_action.joint_positions - joint_pos) * self.kp * XL330_ERROR_GAIN).clamp(-1.0, 1.0)
         self.computed_effort = p["kt"] * (self.voltage * duty - p["kt"] * joint_vel) / p["R"]
         self.applied_effort = self._clip_effort(self.computed_effort)
         control_action.joint_efforts = self.applied_effort
@@ -144,10 +152,11 @@ class DynamixelModelActuatorCfg(ActuatorBaseCfg):
     firmware_kp: float = MISSING
     validated: bool = False
     voltage_range: tuple = (1.0, 1.0)
+    kp_range: tuple | None = None
 
 
 def configure_hardware_actuators(cfg, model, joint_names, xl330_parameters, voltage=5.0, firmware_kp=400.0,
-                                 voltage_range=(1.0, 1.0)):
+                                 voltage_range=(1.0, 1.0), kp_range=None):
     """Replace every actuator group with Dynamixel models. joint_names: all actuated joints in the sim model
     (including sim-only ones such as neck_roll_joint, which are XL330s). Returns {joint: (effort cap, speed)}."""
     xc = [n for n in joint_names if n in XC330_JOINTS]
@@ -156,7 +165,7 @@ def configure_hardware_actuators(cfg, model, joint_names, xl330_parameters, volt
     def group(names, parameters, validated, stall, no_load):
         return DynamixelModelActuatorCfg(
             joint_names_expr=names, parameters=parameters, validated=validated, voltage=voltage,
-            firmware_kp=firmware_kp, voltage_range=voltage_range, stiffness=0.0, damping=0.0,
+            firmware_kp=firmware_kp, voltage_range=voltage_range, kp_range=kp_range, stiffness=0.0, damping=0.0,
             armature=parameters["armature"], friction=parameters["friction_base"],
             dynamic_friction=parameters["friction_base"], viscous_friction=parameters["friction_viscous"],
             effort_limit={n: stall for n in names}, effort_limit_sim={n: stall for n in names},
@@ -165,8 +174,8 @@ def configure_hardware_actuators(cfg, model, joint_names, xl330_parameters, volt
 
     cfg.robot.actuators = {
         "xl330_bam_m1": group(xl, xl330_parameters, True, 0.6, 12.0),
-        "xc330_estimate": group(xc, XC330_ESTIMATE, False, 1.0, 7.5),
+        "xc330_estimate": group(xc, XC330_ESTIMATE, False, 1.0, 9.3),
     }
     limits = {n: (0.52, 10.8) for n in xl}
-    limits.update({n: (0.92, 6.8) for n in xc})
+    limits.update({n: (0.93, 8.48) for n in xc})
     return limits

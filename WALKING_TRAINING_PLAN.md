@@ -1,6 +1,9 @@
 # SNU-GOM walking policy: implementation and validation plan
 
-Next work session: [diagnostics, reward changes, then stride/speed progression](NEXT_SESSION_PLAN.md).
+> **Background document (November 2026).** It describes the v1 robot and the slow-gait approach that came before the walking
+> policy. Current status and next steps are in the [README](README.md); reports are in [docs/experiments](docs/experiments/README.md).
+
+Earlier session plan: [archived](docs/legacy/NEXT_SESSION_PLAN_2026-11-17.md).
 This is a handoff plan, not an instruction to launch unattended training.
 
 ## Active follow-up: real stepping before longer strides

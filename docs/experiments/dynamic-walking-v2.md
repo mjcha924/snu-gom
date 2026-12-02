@@ -59,7 +59,7 @@ All options are opt-in and sim-only; defaults reproduce earlier runs.
 
 | Option / 옵션 | Purpose / 목적 |
 | --- | --- |
-| `--datasheet-speed` | Leg speed limits XL330 6.0 / XC330 4.5 rad/s instead of the provisional 1 rad/s (datasheet no-load ≈ 10.8 / 6.8 rad/s at 5 V). A 0.3 s step needs ~4 rad/s. |
+| `--datasheet-speed` | Leg speed limits XL330 6.0 / XC330 4.5 rad/s instead of the provisional 1 rad/s (datasheet no-load ≈ 10.8 / 8.5 rad/s at 5 V; corrected 2026-12-02). A 0.3 s step needs ~4 rad/s. |
 | `--paw-collision mesh` | Convex hull of the paw underside (flat ~44 × 56 mm pad + rounded rim, ≤ 64 vertices) instead of the 36 × 49 mm sole box (`snu_gom_walk/paw_hull.py`) |
 | `--rocker-radius R` | Optional BD-X-style sole curved across the width (tested at 50 mm) |
 | `--relaxed-termination` | End only on non-foot contact, base < 8 cm or tilt > 75° (BD-X ends on torso/head contact) |

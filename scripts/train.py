@@ -27,7 +27,8 @@ def main():
     from isaaclab.app import AppLauncher
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("--task", choices=["stand", "walk", "getup"], default="walk")
+    parser.add_argument("--task", choices=["stand", "walk", "getup", "crouch"], default="walk")
+    parser.add_argument("--crouch-max-drop", type=float, default=0.06, help="crouch: deepest commanded body drop in metres")
     parser.add_argument("--getup-curriculum", action="store_true", help="getup: reverse curriculum from mid-fall tilts to lying")
     parser.add_argument("--getup-advance", type=float, default=0.5, help="getup curriculum: success rate needed to raise the tilt level")
     parser.add_argument("--getup-strong", action="store_true", help="getup: near-datasheet stall torques (XC330 0.8, XL330 0.45 N·m)")
@@ -62,6 +63,7 @@ def main():
     parser.add_argument("--relaxed-termination", action="store_true", help="end episodes only on non-foot contact, base < 8 cm or tilt > 75 deg")
     parser.add_argument("--step-rewards", action="store_true", help="reward foot air time at touchdown and single support")
     parser.add_argument("--foot-clearance", type=float, help="swing sole height target (m) for the gait-clock rewards")
+    parser.add_argument("--tilt-weight", type=float, default=0.0, help="quadratic torso tilt penalty weight (x tilt^2, rad); 0 = off")
     parser.add_argument("--natural-rewards", action="store_true", help="level torso, low roll/pitch rate and sideways velocity, still when stopped")
     parser.add_argument("--head-stabilization", action="store_true", help="neck counters torso pitch and heading wobble (scripted)")
     parser.add_argument("--command-resample", type=float, help="seconds between new forward commands during training (includes stops)")
@@ -77,6 +79,31 @@ def main():
     parser.add_argument("--heading-gain", type=float, default=1.5)
     parser.add_argument("--steer-commands", action="store_true", help="train walking, turning while walking, turning in place and heading hold together")
     parser.add_argument("--drift-weight", type=float, default=1.0, help="steer: weight of the averaged sideways-velocity reward")
+    parser.add_argument("--head-controller", choices=["v1", "smooth"], default="v1", help="scripted neck controller")
+    parser.add_argument("--head-style", choices=["stabilize", "waddle"], default="stabilize", help="neck yaw+pitch head motion")
+    parser.add_argument("--push-recovery", action="store_true",
+                        help="random pushes up to --push-max m/s every 2.5-5 s; stepping is not penalised for "
+                             "--push-recovery-s after each push (replaces the +-0.15 m/s randomization push)")
+    parser.add_argument("--push-max", type=float, default=0.45)
+    parser.add_argument("--push-recovery-s", type=float, default=1.0)
+    parser.add_argument("--push-walk-max", type=float, help="largest push while walking/turning (default --push-max)")
+    parser.add_argument("--smooth-turns", action="store_true",
+                        help="turn by angle along a min-jerk heading profile; penalise foot twist and yaw acceleration")
+    parser.add_argument("--turn-step-penalty", type=float, default=0.5)
+    parser.add_argument("--foot-twist-weight", type=float, default=1.0)
+    parser.add_argument("--turn-angles", type=float, nargs="+", help="turn-by-angle training magnitudes (deg)")
+    parser.add_argument("--turn-angle-range", type=float, nargs=2, default=[20.0, 100.0], metavar=("LOW", "HIGH"),
+                        help="continuous turn-by-angle magnitudes (deg); with --turn-angles, half the draws each")
+    parser.add_argument("--turn-settle-deg", type=float, default=3.0,
+                        help="step turns: heading error (deg) at which a finished turn counts as done and stepping stops")
+    parser.add_argument("--turn-style", choices=["smooth", "quick", "steps"], default="smooth",
+                        help="smooth turns: slow min-jerk profile, or quick step turns (~0.35 s per 40 deg)")
+    parser.add_argument("--push-interval", type=float, nargs=2, default=[2.5, 5.0], metavar=("LOW", "HIGH"))
+    parser.add_argument("--style-reference", type=Path, help="phase-binned reference walk JSON (reports/style/...)")
+    parser.add_argument("--style-weight", type=float, default=3.0)
+    parser.add_argument("--turn-by-angle", action="store_true", help="steer: train turn-in-place by an angle, few steps, then settle")
+    parser.add_argument("--drift-gated", action="store_true", help="steer: drift reward only while tracking the forward command")
+    parser.add_argument("--tracking-tolerance", type=float, help="velocity tracking scale in m/s (default 0.1 with step rewards)")
     parser.add_argument("--drift-lateral-scale", type=float, default=0.01, help="steer: sideways drift scale (m/s)")
     parser.add_argument("--omni-commands", action="store_true", help="random sideways speed and yaw rate commands while walking")
     parser.add_argument("--lateral-hold", action="store_true", help="sideways velocity command from sideways offset (stops crabbing)")
@@ -84,6 +111,8 @@ def main():
     parser.add_argument("--smooth-actions", action="store_true", help="low-pass leg targets (alpha 0.5) and 5x action-rate penalty")
     parser.add_argument("--action-rate-weight", type=float, help="override the action-rate penalty weight (default 0.02; 0.1 with --smooth-actions)")
     parser.add_argument("--init-from", type=Path, help="start a NEW experiment from another run's actor/critic weights")
+    parser.add_argument("--transfer-model", action="store_true",
+                        help="--init-from a checkpoint trained on another robot model (same joints), e.g. v2 -> v2_direct")
     parser.add_argument("--record-training-steps", type=int, default=0,
                         help="save every robot's pose for this many control steps at the start and end of training (for videos)")
     add_bam_arguments(parser)
@@ -168,6 +197,24 @@ def main():
         cfg.omni_commands = args.omni_commands
         cfg.steer_commands = args.steer_commands
         cfg.drift_weight, cfg.drift_lateral_scale = args.drift_weight, args.drift_lateral_scale
+        cfg.drift_gated, cfg.tracking_tolerance = args.drift_gated, args.tracking_tolerance
+        cfg.turn_by_angle = args.turn_by_angle
+        cfg.head_style = args.head_style
+        cfg.head_controller = args.head_controller
+        cfg.smooth_turns, cfg.turn_step_penalty = args.smooth_turns, args.turn_step_penalty
+        cfg.turn_style = args.turn_style
+        cfg.turn_settle_deg = args.turn_settle_deg
+        cfg.foot_twist_weight = args.foot_twist_weight
+        cfg.turn_angles_deg = args.turn_angles
+        cfg.turn_angle_range = tuple(args.turn_angle_range)
+        if args.style_reference:
+            style = json.loads(args.style_reference.read_text())
+            if style["joints"] != LEG_JOINTS or abs(style["gait_period"] - cfg.gait_period) > 1e-6:
+                parser.error("--style-reference joints/gait period do not match this run")
+            cfg.style_table, cfg.style_weight = style["table"], args.style_weight
+        cfg.push_interval_s = tuple(args.push_interval)
+        cfg.push_recovery, cfg.push_max, cfg.push_recovery_s = args.push_recovery, args.push_max, args.push_recovery_s
+        cfg.push_walk_max = args.push_walk_max
         cfg.randomize = args.randomize
         cfg.randomize_disturbances = not args.randomize_physics_only
         if args.carpet:
@@ -179,6 +226,7 @@ def main():
         cfg.relaxed_termination = args.relaxed_termination
         cfg.step_rewards = args.step_rewards
         cfg.natural_rewards = args.natural_rewards
+        cfg.tilt_weight = args.tilt_weight
         cfg.head_stabilization = args.head_stabilization
         cfg.command_resample_s = args.command_resample
         cfg.stop_probability = args.stop_probability
@@ -240,12 +288,38 @@ def main():
             settings["omni_commands"] = True
         if cfg.steer_commands:
             settings.update(steer_commands=True, steer_heading_gain=cfg.steer_heading_gain, steer_rate_cap=cfg.steer_rate_cap)
+            if cfg.drift_gated:
+                settings["drift_gated"] = True
+            if cfg.turn_by_angle:
+                settings["turn_by_angle"] = True
+            if cfg.tracking_tolerance:
+                settings["tracking_tolerance"] = cfg.tracking_tolerance
             if cfg.drift_weight != 1.0 or cfg.drift_lateral_scale != 0.01:
                 settings.update(drift_weight=cfg.drift_weight, drift_lateral_scale=cfg.drift_lateral_scale)
+        if cfg.head_style != "stabilize":
+            settings["head_style"] = cfg.head_style
+        if cfg.head_controller != "v1":
+            settings["head_controller"] = cfg.head_controller
+        if cfg.push_recovery:
+            settings.update(push_recovery=True, push_max=cfg.push_max, push_recovery_s=cfg.push_recovery_s,
+                            push_interval_s=list(cfg.push_interval_s), push_walk_max=cfg.push_walk_max)
+        if cfg.style_table is not None:
+            settings.update(style_table=cfg.style_table, style_weight=cfg.style_weight, style_sigma=cfg.style_sigma,
+                            style_source=str(args.style_reference))
+        if cfg.smooth_turns:
+            settings.update(smooth_turns=True, turn_step_penalty=cfg.turn_step_penalty, turn_peak_rate=cfg.turn_peak_rate,
+                            foot_twist_weight=cfg.foot_twist_weight, yaw_accel_weight=cfg.yaw_accel_weight,
+                            turn_style=cfg.turn_style, turn_command_cap=cfg.turn_command_cap,
+                            turn_step_deg=cfg.turn_step_deg, turn_angles_deg=cfg.turn_angles_deg,
+                            turn_angle_range=list(cfg.turn_angle_range))
+        if cfg.turn_settle_deg != 3.0:
+            settings["turn_settle_deg"] = cfg.turn_settle_deg
         if cfg.lateral_hold:
             settings.update(lateral_hold=True, lateral_gain=cfg.lateral_gain, lateral_speed_cap=cfg.lateral_speed_cap)
         if args.task == "getup":
             settings.update(getup_strong=args.getup_strong, getup_curriculum=args.getup_curriculum, getup_advance=args.getup_advance, episode_length_s=6.0)
+        if args.task == "crouch":
+            settings.update(crouch_max_drop=args.crouch_max_drop, episode_length_s=12.0)
         if cfg.randomize:
             settings["randomize"] = True
             settings["randomize_disturbances"] = cfg.randomize_disturbances
@@ -259,6 +333,8 @@ def main():
             settings["step_rewards"] = True
         if cfg.natural_rewards:
             settings["natural_rewards"] = True
+        if cfg.tilt_weight > 0:
+            settings["tilt_weight"] = cfg.tilt_weight
         if cfg.head_stabilization:
             settings["head_stabilization"] = True
         if cfg.action_filter or cfg.action_rate_weight != 0.02:
@@ -275,8 +351,8 @@ def main():
         if args.init_from:
             init_from = args.init_from.resolve()
             parent = json.loads((init_from.parent / "config.json").read_text())
-            if parent["model_hashes"] != MODEL["hashes"]:
-                raise ValueError("--init-from checkpoint was trained on a different robot model")
+            if parent["model_hashes"] != MODEL["hashes"] and not args.transfer_model:
+                raise ValueError("--init-from checkpoint was trained on a different robot model (--transfer-model to fine-tune anyway)")
             if parent["settings"].get("stance_knee") != cfg.stance_knee:
                 raise ValueError("--init-from checkpoint used a different stance; observations would be offset")
         if args.checkpoint:
@@ -291,6 +367,7 @@ def main():
             "settings": settings,
             "agent": agent,
             "model_hashes": MODEL["hashes"],
+            "robot_model": MODEL["model_version"],
             "source_hashes": source_hashes(),
             "num_envs": args.num_envs,
             "iterations_requested": args.iterations,
@@ -310,6 +387,12 @@ def main():
             cfg.getup_advance = args.getup_advance
             cfg.episode_length_s = 6.0
             env = GomGetupEnv(cfg)
+        elif args.task == "crouch":
+            from snu_gom_walk.crouch import GomCrouchEnv
+
+            cfg.crouch_max_drop = args.crouch_max_drop
+            cfg.episode_length_s = 12.0
+            env = GomCrouchEnv(cfg)
         else:
             env = GomEnv(cfg)
         if env.bam_audit is not None:
