@@ -36,7 +36,7 @@ changes at once, so this does not show which change mattered. See
 - `v2_direct_polish_a` (finished): flatter (±1.4° roll) but overshoots small turns (30° became 40.2°). Not adopted.
 - `v2_direct_polish_b`, `v2_direct_stride_a` (0.65 s gait cycle) and `v2_direct_stride_b` (0.13 m/s): finished, evaluation still running
   when this was written, 2 December 2026, 23:00 KST.
-- Crouch (`--task crouch`, up to 52.6 mm lower on `v2_direct_rom`): in training, not evaluated.
+- Crouch (`--task crouch`, up to 52.6 mm lower on `v2_direct_rom`): works in its first tests, see the [crouch report](crouch-v1.md).
 
 ## Known limits
 

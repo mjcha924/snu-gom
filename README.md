@@ -39,7 +39,7 @@ Everything below is **simulation only**. No policy has run on a real robot.
 | Turn in place by an angle | Works: 30 / 45 / 90° commands gave 30.0 / 43.8 / 90.6° |
 | Small pushes | Stays up for sudden speed changes of 0.3–0.6 m/s, depending on direction |
 | Faster walk, longer strides | Trained, being evaluated |
-| Crouch | In training, not evaluated |
+| Crouch | Works: follows a commanded height down to 53 mm lower ([report](docs/experiments/crouch-v1.md)). Separate policy, not joined to the walk |
 | Get up from the floor | Does not work; paused until there is a model of the outer shell |
 | Real robot | Not tried |
 
@@ -105,7 +105,7 @@ All meshes are included. Follow [HEADLESS_TRAINING.md](HEADLESS_TRAINING.md) to 
 | 각도 지정 제자리 회전 | 가능: 30 / 45 / 90° 명령에 30.0 / 43.8 / 90.6° |
 | 약한 밀기 | 방향에 따라 0.3–0.6 m/s의 갑작스러운 속도 변화까지 버팀 |
 | 더 빠른 보행·긴 보폭 | 학습 완료, 평가 중 |
-| 웅크리기 | 학습 중, 평가 전 |
+| 웅크리기 | 가능: 명령한 높이로 최대 53 mm까지 낮춤 ([보고서](docs/experiments/crouch-v1.md)). 보행과 별도 정책 |
 | 넘어진 뒤 일어서기 | 아직 안 됨. 외피 모델이 나올 때까지 보류 |
 | 실물 로봇 | 시도하지 않음 |
 

@@ -166,7 +166,7 @@ More: [detailed BD-X and Olaf guide](PAPER_NOTES_BD-X_OLAF.md) · [full reading 
 ## Next
 
 1. Longer strides and a 0.13 m/s walk. The runs are trained and being evaluated.
-2. Crouching with both feet planted, up to about 53 mm lower. In training on 2 December; not evaluated.
+2. Crouching with both feet planted, up to about 53 mm lower. It works in first tests ([report](experiments/crouch-v1.md)); next is switching between walking and crouching.
 3. Move the walk to `v2_direct_rom`, which has wider joint limits.
 4. Getting up, once there is a shell model.
 5. Before any hardware test: measure the real motors, set P to about 3200 and D to 0 to match the simulation, and check current and temperature.
