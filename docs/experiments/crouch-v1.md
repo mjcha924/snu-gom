@@ -54,6 +54,7 @@ standing pose, which the crouch policy had not trained from. The cross-fade runs
 
 ## Stronger pushes did not help
 
-A 600-update retraining with pushes up to 0.4 m/s was tested on a curved-foot version of the robot: front/back pushes gave mixed
-results: standing, 0.1 m/s forward and 0.4 m/s backward (it was 0.2 both ways); crouched, still 0.2 m/s. The robot keeps its feet planted and has no reward
-for stepping, so stepping to recover would need a different task.
+Two 600-update retrainings with pushes up to 0.4 m/s (it was 0.2): on the flat foot, the largest push survived was the same in all
+eight cases as in the table above. On a curved-foot test version, standing pushes survived were 0.1 m/s forward and 0.4 m/s backward, and
+crouched front/back stayed at 0.2 m/s. Both versions still survived 128 of 128 randomized crouches. The robot keeps its feet planted and has no
+reward for stepping, so recovering from front and back pushes would need a different task. `crouch-v1` was not replaced.
