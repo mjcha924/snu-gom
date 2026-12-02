@@ -7,9 +7,9 @@
 - Commands, initial pose, floor, battery / 실행 명령·초기 자세·바닥·배터리: see [policy README](../../policies/dynamic-walk-v1/README.md); stance knee 0.45 rad; flat floor (friction 0.8/0.7); no battery model beyond mass
 - Seed, repetitions and duration / seed·반복 횟수·시간: seed 42; 1024 robots × 1500 PPO updates (48 min); evaluation 20 × 20 s
 
-![The trained policy walking, front view](media/dynamic-walking-v2/walk-front.png)
+![The trained policy walking, front view](media/dynamic-walking-v2/walk-front.gif)
 
-[Side view MP4](media/dynamic-walking-v2/walk-side.mp4) · [Front view MP4](media/dynamic-walking-v2/walk-front.mp4) · [1024 robots at the end of training](media/dynamic-walking-v2/crowd-1024-end.mp4) · [Before: shuffling policy](media/dynamic-walking-v2/before-shuffle-front.mp4) · [Before: scripted gait falls](media/dynamic-walking-v2/before-scripted-gait-falls-front.mp4)
+[Side view](media/dynamic-walking-v2/walk-side.gif) · [1024 robots at the end of training](../media/crowd.gif) · [Before: shuffling policy](media/dynamic-walking-v2/before-shuffle-front.gif) · [Before: scripted gait falls](media/dynamic-walking-v2/before-scripted-gait-falls-front.gif)
 
 ## Summary / 요약
 
@@ -129,8 +129,8 @@ replays at 0.1 m/s (`tools/gait_metrics.py`); "stopped" is 1–6 s after the com
 | v1 short hip link (`--hip-pitch-shift -0.006`), same paws | 0.100 m/s | 7.2° (20.7°) | 3.9 mm | 2% | — |
 
 - **Walk then stop works**: after the stop the robot plants both feet and stands still (no measurable
-  drift, roll < 0.1°). [Front](media/dynamic-walking-v2/walk-then-stop-front.mp4) ·
-  [side](media/dynamic-walking-v2/walk-then-stop-side.mp4).
+  drift, roll < 0.1°). [Front](media/dynamic-walking-v2/walk-then-stop-front.gif) ·
+  [side](media/dynamic-walking-v2/walk-then-stop-side.gif).
 - **The side-to-side motion is torso roll** (~±10° per step); the body barely translates. Every variant
   rolls 7.1–7.7° RMS: without ankle roll, rocking is how a foot gets lifted, so roll penalties fight
   stepping. Pitch and heading wobble are already < 0.5°; there is no neck roll joint, so head

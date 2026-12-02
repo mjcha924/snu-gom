@@ -1,12 +1,31 @@
+<div align="center">
+
 # SNU GOM · 스누곰
 
 **A small bear-inspired robot that walks, looks at people and interacts at home.**
 
-[English](#english) · [한국어](#한국어) · [Experiment reports](docs/experiments/README.md) · [Setup and training](HEADLESS_TRAINING.md) · [Contributing](CONTRIBUTING.md)
+<img src="docs/media/walk.gif" alt="SNU GOM walking in simulation" width="560">
 
-![SNU GOM v2_direct_rom walking in simulation](docs/experiments/media/v2-direct-walk/walk.png)
+[How it learned to walk](docs/RL.md) · [Experiments](docs/experiments/README.md) · [Setup and training](HEADLESS_TRAINING.md) · [Contributing](CONTRIBUTING.md)
 
-*Simulation, not a photograph. [Watch it walk, turn and stop](docs/experiments/media/v2-direct-walk/walk-turn-stop.mp4).*
+[English](#english) · [한국어](#한국어)
+
+</div>
+
+<table>
+<tr>
+<td width="33%"><img src="docs/media/turn.gif" alt="Turning 90 degrees"></td>
+<td width="33%"><img src="docs/media/rug.gif" alt="Stepping onto a rug"></td>
+<td width="33%"><img src="docs/media/crowd.gif" alt="1024 robots training"></td>
+</tr>
+<tr>
+<td align="center">Turns by a commanded angle</td>
+<td align="center">Steps onto a 6 mm rug (earlier robot and policy)</td>
+<td align="center">1024 robots learning in parallel</td>
+</tr>
+</table>
+
+*All clips are simulation, not a real robot. 모든 영상은 시뮬레이션입니다.*
 
 <a id="english"></a>
 
@@ -19,12 +38,12 @@ Everything below is **simulation only**. No policy has run on a real robot.
 | Walk and stop | Works: 0.10 m/s, about ±1.8° side-to-side roll, about 2 m in 20 s with some sideways drift |
 | Turn in place by an angle | Works: 30 / 45 / 90° commands gave 30.0 / 43.8 / 90.6° |
 | Small pushes | Stays up for sudden speed changes of 0.3–0.6 m/s, depending on direction |
-| Faster walk, longer strides | In training |
-| Crouch | Code ready, training queued |
+| Faster walk, longer strides | Trained, being evaluated |
+| Crouch | In training, not evaluated |
 | Get up from the floor | Does not work; paused until there is a model of the outer shell |
 | Real robot | Not tried |
 
-Details: [v2_direct walking report](docs/experiments/v2-direct-walking.md) · [current best policy](policies/cadence-walk-v1/README.md)
+Details: [policy, progression and sources](docs/RL.md) · [v2_direct walking report](docs/experiments/v2-direct-walking.md) · [current best policy](policies/cadence-walk-v1/README.md)
 
 ## The robot
 
@@ -39,7 +58,7 @@ Choose a model with `SNU_GOM_MODEL`:
 
 | Name | What it is |
 | --- | --- |
-| `v2_direct_rom` | Newest. Same as `v2_direct` with [joint limits from CAD clearance](snu_gom_description/docs/v2_direct_rom/CHANGES.md) |
+| `v2_direct_rom` | Newest, [URDF file](snu_gom_description/urdf/snu_gom_v2_direct_rom_relative.urdf). Same as `v2_direct` with [joint limits from CAD clearance](snu_gom_description/docs/v2_direct_rom/CHANGES.md) |
 | `v2_direct` | Direct-mount torso with the belly mechanism; the current best walk was trained on it |
 | `v2` (default) | Earlier robot with arms |
 | `v1` | First supplied model, no arms |
@@ -64,6 +83,7 @@ All meshes are included. Follow [HEADLESS_TRAINING.md](HEADLESS_TRAINING.md) to 
 | [snu_gom_walk/](snu_gom_walk/) | Training environments: walking, crouching, getting up |
 | [scripts/](scripts/) | Train, play and check |
 | [policies/](policies/) | Saved policies, each with its own README |
+| [docs/RL.md](docs/RL.md) | The policy, how it progressed, papers and open source behind it |
 | [docs/experiments/](docs/experiments/README.md) | Reports, newest first |
 | [docs/](docs/) | Electronics, human-robot interaction, mechanical design, research notes |
 | [hardware/](hardware/), [firmware/](firmware/) | Parts list and electronics, firmware. The [parts list](hardware/bom/README.md) is based on older assumptions |
@@ -84,12 +104,12 @@ All meshes are included. Follow [HEADLESS_TRAINING.md](HEADLESS_TRAINING.md) to 
 | 걷기·정지 | 가능: 0.10 m/s, 좌우 흔들림 약 ±1.8°, 20초에 약 2 m (옆으로 조금 벗어남) |
 | 각도 지정 제자리 회전 | 가능: 30 / 45 / 90° 명령에 30.0 / 43.8 / 90.6° |
 | 약한 밀기 | 방향에 따라 0.3–0.6 m/s의 갑작스러운 속도 변화까지 버팀 |
-| 더 빠른 보행·긴 보폭 | 학습 중 |
-| 웅크리기 | 코드 준비 완료, 학습 대기 중 |
+| 더 빠른 보행·긴 보폭 | 학습 완료, 평가 중 |
+| 웅크리기 | 학습 중, 평가 전 |
 | 넘어진 뒤 일어서기 | 아직 안 됨. 외피 모델이 나올 때까지 보류 |
 | 실물 로봇 | 시도하지 않음 |
 
-자세한 내용: [v2_direct 보행 보고서](docs/experiments/v2-direct-walking.md) · [현재 최고 정책](policies/cadence-walk-v1/README.md)
+자세한 내용: [강화학습 소개](docs/RL.md#한국어-요약) · [v2_direct 보행 보고서](docs/experiments/v2-direct-walking.md) · [현재 최고 정책](policies/cadence-walk-v1/README.md)
 
 ## 로봇
 

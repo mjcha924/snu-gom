@@ -39,7 +39,8 @@ threshold; backward hip refined in 1 deg steps on both legs. Combined poses: 126
 
 Static crouch estimate (feet flat, balanced, both legs sharing load): body drop 20 mm with the old limits, 57 mm with
 hip 80 / knee 105 / ankle 25, 70 mm with hip 90 / knee 120 / ankle 30. 120 deg of knee is slightly beyond the new
-limit. Knee torque is about 0.28-0.29 N.m per leg, against an ESTIMATED 0.92 N.m XC330 stall torque. Holding it for long
+limit. These figures did not keep the robot balanced over its feet with a level torso; the crouch task reaches 28 mm upright and
+52.6 mm with a 10 deg forward lean. Knee torque is about 0.28-0.29 N.m per leg, against an ESTIMATED 0.92 N.m XC330 stall torque. Holding it for long
 may heat the motor.
 
 ## Not checked
