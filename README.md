@@ -4,7 +4,7 @@
 
 **A small bear-inspired robot that walks, looks at people and interacts at home.**
 
-<img src="docs/media/walk.gif" alt="SNU GOM walking in simulation" width="560">
+<img src="docs/media/walk13.gif" alt="SNU GOM walking at 0.13 m/s in simulation" width="560">
 
 [How it learned to walk](docs/RL.md) · [Experiments](docs/experiments/README.md) · [Setup and training](HEADLESS_TRAINING.md) · [Contributing](CONTRIBUTING.md)
 
@@ -16,12 +16,12 @@
 <tr>
 <td width="33%"><img src="docs/media/turn.gif" alt="Turning 90 degrees"></td>
 <td width="33%"><img src="docs/media/rug.gif" alt="Stepping onto a rug"></td>
-<td width="33%"><img src="docs/media/crowd.gif" alt="1024 robots training"></td>
+<td width="33%"><img src="docs/media/walk-crouch-walk.gif" alt="Walk, crouch, walk again"></td>
 </tr>
 <tr>
 <td align="center">Turns by a commanded angle</td>
 <td align="center">Steps onto a 6 mm rug (earlier robot and policy)</td>
-<td align="center">1024 robots learning in parallel</td>
+<td align="center">Walks, crouches, stands up and walks on</td>
 </tr>
 </table>
 
@@ -29,21 +29,21 @@
 
 <a id="english"></a>
 
-## Status (2 December 2026)
+## Status (3 December 2026)
 
 Everything below is **simulation only**. No policy has run on a real robot.
 
 | Skill | Status |
 | --- | --- |
-| Walk and stop | Works: 0.10 m/s, about ±1.8° side-to-side roll, about 2 m in 20 s with some sideways drift |
-| Turn in place by an angle | Works: 30 / 45 / 90° commands gave 30.0 / 43.8 / 90.6° |
+| Walk and stop | Works: 0.13 m/s, about ±1.9° side-to-side roll, 2.58 m in 20 s with 29 mm sideways drift (10 of 10 walks) |
+| Turn in place by an angle | Works: 30 / 45 / 90° commands gave 28.1 / 48.3 / 88.6° |
 | Small pushes | Stays up for sudden speed changes of 0.3–0.6 m/s, depending on direction |
-| Faster walk, longer strides | Trained, being evaluated |
-| Crouch | Works: follows a commanded height down to 53 mm lower ([report](docs/experiments/crouch-v1.md)). Separate policy, not joined to the walk |
+| Faster walk | 0.16 m/s trained and tested (0.157 m/s, 10 of 10 for 15 s); longer strides still training |
+| Crouch | Works: follows a commanded height down to 53 mm lower ([report](docs/experiments/crouch-v1.md)). Separate policy. Walk → crouch → walk works in simulation with a 1 s cross-fade between the policies |
 | Get up from the floor | Does not work; paused until there is a model of the outer shell |
 | Real robot | Not tried |
 
-Details: [policy, progression and sources](docs/RL.md) · [v2_direct walking report](docs/experiments/v2-direct-walking.md) · [current best policy](policies/cadence-walk-v1/README.md)
+Details: [policy, progression and sources](docs/RL.md) · [v2_direct walking report](docs/experiments/v2-direct-walking.md) · [current walk](policies/rom-walk-v1/README.md) · [gentlest walk at 0.10 m/s](policies/cadence-walk-v1/README.md)
 
 ## The robot
 
@@ -59,7 +59,7 @@ Choose a model with `SNU_GOM_MODEL`:
 | Name | What it is |
 | --- | --- |
 | `v2_direct_rom` | Newest, [URDF file](snu_gom_description/urdf/snu_gom_v2_direct_rom_relative.urdf). Same as `v2_direct` with [joint limits from CAD clearance](snu_gom_description/docs/v2_direct_rom/CHANGES.md) |
-| `v2_direct` | Direct-mount torso with the belly mechanism; the current best walk was trained on it |
+| `v2_direct` | Direct-mount torso with the belly mechanism; the 0.10 m/s `cadence` walk was trained on it |
 | `v2` (default) | Earlier robot with arms |
 | `v1` | First supplied model, no arms |
 
@@ -95,21 +95,21 @@ All meshes are included. Follow [HEADLESS_TRAINING.md](HEADLESS_TRAINING.md) to 
 
 <a id="한국어"></a>
 
-## 현재 상태 (2026-12-02)
+## 현재 상태 (2026-12-03)
 
 아래는 모두 **시뮬레이션 결과**이며, 실물 로봇에서 실행한 정책은 없습니다.
 
 | 기능 | 상태 |
 | --- | --- |
-| 걷기·정지 | 가능: 0.10 m/s, 좌우 흔들림 약 ±1.8°, 20초에 약 2 m (옆으로 조금 벗어남) |
-| 각도 지정 제자리 회전 | 가능: 30 / 45 / 90° 명령에 30.0 / 43.8 / 90.6° |
+| 걷기·정지 | 가능: 0.13 m/s, 좌우 흔들림 약 ±1.9°, 20초에 2.58 m, 옆으로 29 mm (10회 모두 성공) |
+| 각도 지정 제자리 회전 | 가능: 30 / 45 / 90° 명령에 28.1 / 48.3 / 88.6° |
 | 약한 밀기 | 방향에 따라 0.3–0.6 m/s의 갑작스러운 속도 변화까지 버팀 |
-| 더 빠른 보행·긴 보폭 | 학습 완료, 평가 중 |
-| 웅크리기 | 가능: 명령한 높이로 최대 53 mm까지 낮춤 ([보고서](docs/experiments/crouch-v1.md)). 보행과 별도 정책 |
+| 더 빠른 보행 | 0.16 m/s 학습·시험 완료 (실측 0.157 m/s, 15초 10회 모두 성공), 긴 보폭은 학습 중 |
+| 웅크리기 | 가능: 명령한 높이로 최대 53 mm까지 낮춤 ([보고서](docs/experiments/crouch-v1.md)). 보행과 별도 정책이며, 1초 동안 두 정책을 섞어 전환하면 시뮬레이션에서 걷기 → 웅크리기 → 걷기가 됨 |
 | 넘어진 뒤 일어서기 | 아직 안 됨. 외피 모델이 나올 때까지 보류 |
 | 실물 로봇 | 시도하지 않음 |
 
-자세한 내용: [강화학습 소개](docs/RL.md#한국어-요약) · [v2_direct 보행 보고서](docs/experiments/v2-direct-walking.md) · [현재 최고 정책](policies/cadence-walk-v1/README.md)
+자세한 내용: [강화학습 소개](docs/RL.md#한국어-요약) · [v2_direct 보행 보고서](docs/experiments/v2-direct-walking.md) · [현재 보행 정책](policies/rom-walk-v1/README.md)
 
 ## 로봇
 

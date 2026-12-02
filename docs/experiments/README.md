@@ -4,8 +4,8 @@ Newest first. All results are **simulation only** unless a report says otherwise
 
 | Report | What it shows | Robot |
 | --- | --- | --- |
-| [Crouch](crouch-v1.md) | Crouches to a commanded height and stands back up | v2_direct_rom |
-| [v2_direct walking](v2-direct-walking.md) | Current best walk: level, turns by angle, resists small pushes | v2_direct, v2_direct_rom |
+| [Crouch](crouch-v1.md) | Crouches to a commanded height, stands back up, and switches to and from walking | v2_direct_rom |
+| [v2_direct walking](v2-direct-walking.md) | Walks at 0.10–0.16 m/s, turns by angle, small pushes, foot contact shape | v2_direct, v2_direct_rom |
 | [Hardware readiness](hardware-readiness-v2.md) | Motor models, randomization, carpet edge, failed get-up attempts | v2 |
 | [Dynamic walking](dynamic-walking-v2.md) | First alternating steps, turning, steering | v2 |
 | [BAM actuators](bam-actuators.md) | XL330 motor model adapter | v1 |

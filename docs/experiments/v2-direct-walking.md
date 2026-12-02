@@ -8,7 +8,7 @@
 
 `v2_direct_cadence` on `v2_direct_rom` (recorded Isaac Sim 5.1 physics, replayed in Isaac Sim 6.2; the head shell is added for display).
 
-## Result of `v2_direct_cadence`, the current best walk
+## Result of `v2_direct_cadence`, the gentlest walk
 
 Checkpoint: [policies/cadence-walk-v1](../../policies/cadence-walk-v1/README.md). Command 0.1 m/s, gait period 0.55 s, trained with
 Dynamixel motor models at 5 V, randomized physics, mild pushes and a 6 mm carpet edge.
@@ -33,10 +33,34 @@ changes at once, so this does not show which change mattered. See
 
 ## Runs after it
 
-- `v2_direct_polish_a` (finished): flatter (±1.4° roll) but overshoots small turns (30° became 40.2°). Not adopted.
-- `v2_direct_polish_b`, `v2_direct_stride_a` (0.65 s gait cycle) and `v2_direct_stride_b` (0.13 m/s): finished, evaluation still running
-  when this was written, 2 December 2026, 23:00 KST.
-- Crouch (`--task crouch`, up to 52.6 mm lower on `v2_direct_rom`): works in its first tests, see the [crouch report](crouch-v1.md).
+![0.13 m/s walk, turns and stop on v2_direct_rom](../media/walk13.gif)
+
+*`rom_walk_a` at 0.13 m/s, recorded Isaac Sim 5.1 physics replayed in Isaac Sim 6.2; the head shell is for display.*
+
+| Run | Robot, foot | Command | Demo speed | Roll | Straight walk | Turns (commanded → measured, °) | Push standing (f/b/l/r) | Push walking (f/b/l/r) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `v2_direct_cadence` | v2_direct, flat | 0.10 | 0.100 | ±1.8° | 2.01 m in 20 s, +89 mm | 30/45/90 → 30.0/43.8/90.6 | 0.5/0.3/0.5/0.6 | 0.4/0.4/0.5/0.6 |
+| `v2_direct_stride_b` | v2_direct, flat | 0.13 | 0.125 | ±1.7° | 2.51 m in 20 s, +23 mm | 45/60 → 50.5/65.0 | 0.4/0.3/0.6/0.6 | 0.4/0.5/0.5/0.6 |
+| **`rom_walk_a`** ([policy](../../policies/rom-walk-v1/README.md)) | v2_direct_rom, flat | 0.13 | 0.131 | ±1.9° | 2.58 m in 20 s, +29 mm | 30/45/60/90/−90 → 28.1/48.3/64.3/88.6/−85.4 | 0.4/0.4/0.6/0.6 | 0.5/0.4/0.5/0.6 |
+| `rom_walk_b` | v2_direct_rom, flat | 0.16 | 0.157 | ±2.0° | 2.32 m in 15 s, +53 mm | 30/45/60/90/−90 → 28.6/48.6/65.1/88.8/−82.6 | 0.4/0.3/0.6/0.6 | 0.5/0.4/0.5/0.6 |
+| `paw_walk_a` | v2_direct_paw, curved | 0.13 | 0.131 | ±2.0° | 2.62 m in 20 s, −75 mm | 30/45/60/90/−90 → 32.5/48.1/59.4/87.6/−93.8 | 0.4/0.6/0.5/0.5 | 0.5/0.5/0.5/0.6 |
+| `paw_walk_b` | v2_direct_paw, curved | 0.16 | 0.159 | ±2.0° | 2.34 m in 15 s, +46 mm | 30/45/60/90/−90 → 28.3/48.2/62.4/89.6/−81.6 | 0.6/0.6/0.5/0.5 | 0.5/0.4/0.5/0.6 |
+
+Pushes are the largest sudden torso speed change in m/s survived (0.1–0.6 tested, one trial each). Straight walks are 10 of 10 survived.
+0.16 m/s runs are tested for 15 s because a 20 s walk reaches the back wall of the home scene (2.76 m) and ends the trial there. Roll and
+speed are from one demo route each. Runs tried and not listed: `v2_direct_polish_a` (flatter, but 30° became 40°) and
+`v2_direct_stride_a` (0.65 s gait cycle: ±1.2° roll at 0.091 m/s, 1.87 m in 20 s).
+
+## Foot contact shape
+
+**The walks on `v2_direct` and `v2_direct_rom` stand on a flat pad, not on the curved paw underside.** The 30 November direct-mount
+package gives the foot a 36 × 49 mm flat contact box, with a flat-bottomed rim 1.5 mm higher. The `--paw-collision mesh` option has no effect
+on these models because the package has no mesh of the outer paw. The older `v2` robot used the real paw's convex hull (flat middle
+about 39 × 54 mm, rounded rim).
+
+`v2_direct_paw` is an experiment (local branch, not merged) with the `v2` paw underside on the same robot. Masses and joints are unchanged.
+In these first tests it walks about as well as the flat foot, and it survived somewhat larger front and back pushes when standing. One
+trial per push size is too few to call that a clear gain. The real robot's foot decides which model is right.
 
 ## Known limits
 

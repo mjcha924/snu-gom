@@ -33,3 +33,27 @@ Training pushes went up to 0.2 m/s, and this task has no reward for stepping to 
 - The outer mascot shell is not in the physics. A rigid leg shell would meet the belly shell well before this depth
   ([estimate](../../snu_gom_description/docs/v2_direct_rom/CHANGES.md)).
 - XC330 friction and inertia are estimates. Heat, backlash and cables are not modelled.
+
+## Switching between walking and crouching (3 December 2026)
+
+![Walk, stop, crouch, stand up, walk again](../media/walk-crouch-walk.gif)
+
+`tools/skill_switch.py` runs the [rom-walk-v1](../../policies/rom-walk-v1/README.md) walk, stops, crouches 49 mm, stands up and walks on
+by swapping the two saved policies. Physics on a flat floor, randomized as in training.
+
+| At each switch | Robots that finished the whole route |
+| --- | --- |
+| Swap policies in one step | 68 of 128 |
+| Cross-fade the joint targets over 0.4 s | 126 of 128 |
+| Cross-fade over 1.0 s, first seed | 127 of 128 |
+| Cross-fade over 1.0 s, two other seeds | 512 of 512 |
+
+The falls in the one-step swap were all forward, right after the switch to the crouch policy, and they also happened when the robot
+was told to stay standing. The crouch policy alone survived 128 of 128 randomized robots, so the cause was the jump from the walk's
+standing pose, which the crouch policy had not trained from. The cross-fade runs both policies for a second.
+
+## Stronger pushes did not help
+
+A 600-update retraining with pushes up to 0.4 m/s was tested on a curved-foot version of the robot: front/back pushes gave mixed
+results: standing, 0.1 m/s forward and 0.4 m/s backward (it was 0.2 both ways); crouched, still 0.2 m/s. The robot keeps its feet planted and has no reward
+for stepping, so stepping to recover would need a different task.

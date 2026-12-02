@@ -4,7 +4,7 @@
 
 **Everything here is simulation only.** No policy has run on a real robot. / **모두 시뮬레이션 결과**이며 실물에서 실행한 정책은 없습니다.
 
-![The current walk: straight, turn right 90°, straight, turn left 45°, walk while turning, stop](media/route.gif)
+![`cadence` at 0.10 m/s: straight, turn right 90°, straight, turn left 45°, walk while turning, stop](media/route.gif)
 
 *Current best policy (`cadence-walk-v1`) on `v2_direct_rom`. Recorded Isaac Sim 5.1 physics, replayed in Isaac Sim 6.2. The head shell is for display.*
 
@@ -78,7 +78,7 @@ For one second after a training push, the footstep rewards are switched off so t
 | Pushes (sudden torso speed change) | Up to 0.4 m/s standing, 0.1 m/s walking, every 5–10 s |
 | Floor | 6 mm rug edge |
 
-These ranges are planning guesses, not measurements of the real robot. They are the settings of the current best policy.
+These ranges are planning guesses, not measurements of the real robot.
 
 ## Progression
 
@@ -113,9 +113,10 @@ These ranges are planning guesses, not measurements of the real robot. They are 
 | 4. Hardware models | Motor models, rug raised 2 → 4 → 6 mm, then randomization, then pushes, noise and delay | 20/20 on the rug, 2.06 m, but veers 22° in 20 s | [Hardware readiness](experiments/hardware-readiness-v2.md) |
 | 5. Steering | Turning and heading commands from the first stage; turns tied to footsteps | Heading error 0.4° in 20 s at the 6 mm rug stage | [Code](../snu_gom_walk/env.py) |
 | 6. New torso | Fine-tuned for `v2_direct`, the direct-mount torso | ±4.7° roll, 1.96 m in 20 s | [v2_direct walking](experiments/v2-direct-walking.md) |
-| **7. `cadence`, current best** | Strong tilt penalty and a faster 0.55 s gait cycle | **±1.8° roll**, 2.01 m in 20 s, turns of 30/45/90° gave 30.0/43.8/90.6° | [v2_direct walking](experiments/v2-direct-walking.md) |
+| **7. `cadence`** | Strong tilt penalty and a faster 0.55 s gait cycle | **±1.8° roll**, 2.01 m in 20 s, turns of 30/45/90° gave 30.0/43.8/90.6° | [v2_direct walking](experiments/v2-direct-walking.md) |
+| **8. Faster walk and crouch** | 0.13 m/s walk on `v2_direct_rom`, separate crouch policy, and a 1 s cross-fade to switch between them | 2.58 m in 20 s, ±1.9° roll; 639 of 640 randomized robots finished walk → crouch → walk | [v2_direct walking](experiments/v2-direct-walking.md), [crouch](experiments/crouch-v1.md) |
 
-Stages 4–7 start from earlier weights instead of from scratch. The ± roll figures are 1.41 × RMS, so 7° RMS in stage 3 is about
+Stages 4–8 start from earlier weights instead of from scratch, except the crouch, which was trained from scratch. The ± roll figures are 1.41 × RMS, so 7° RMS in stage 3 is about
 ±10°. The stages used different robots and floors, so treat the trend as approximate.
 
 ## What did not work
@@ -153,7 +154,7 @@ Stages 4–7 start from earlier weights instead of from scratch. The ± roll fig
 
 | Source | What we took | What differs |
 | --- | --- | --- |
-| [BD-X, Grandia et al., RSS 2024](https://www.roboticsproceedings.org/rss20/p103.html) | Same five-joint leg without ankle roll. Gait clock and foot contacts as rewards, ending episodes on body contact instead of on any lean, separate policies per skill | BD-X tracks artist-made motion. Our style reward copied one of our own earlier walks; the current best walk was trained without it, starting from a walk that had it |
+| [BD-X, Grandia et al., RSS 2024](https://www.roboticsproceedings.org/rss20/p103.html) | Same five-joint leg without ankle roll. Gait clock and foot contacts as rewards, ending episodes on body contact instead of on any lean, separate policies per skill | BD-X tracks artist-made motion. Our style reward copied one of our own earlier walks; the `cadence` walk was trained without it, starting from a walk that had it |
 | [Learning to Walk in Minutes, Rudin et al.](https://proceedings.mlr.press/v164/rudin22a.html) | Many robots in parallel on one GPU; raising difficulty in stages | Their robot is a quadruped; our stages are chosen by hand |
 | [DeepMimic, Peng et al., 2018](https://xbpeng.github.io/projects/DeepMimic/index.html) | The idea of rewarding closeness to a reference motion | Used in the v1 runs and in the style stages before the current walk; dropped in the last stage |
 | [Open Duck Mini](https://github.com/apirrone/Open_Duck_Mini), its [training code](https://github.com/apirrone/Open_Duck_Playground) and [reference generator](https://github.com/apirrone/Open_Duck_reference_motion_generator) | Position targets around a home pose, limited target speed, action delay, careful motor modelling, Placo as a reference tool | Different motors and geometry; no Open Duck weights or motion are used |
@@ -165,9 +166,9 @@ More: [detailed BD-X and Olaf guide](PAPER_NOTES_BD-X_OLAF.md) · [full reading 
 
 ## Next
 
-1. Longer strides and a 0.13 m/s walk. The runs are trained and being evaluated.
-2. Crouching with both feet planted, up to about 53 mm lower. It works in first tests ([report](experiments/crouch-v1.md)); next is switching between walking and crouching.
-3. Move the walk to `v2_direct_rom`, which has wider joint limits.
+1. Decide the foot. The recent walks stand on a flat contact box, not on the curved paw ([details](experiments/v2-direct-walking.md#foot-contact-shape)). A curved-foot version is being tested.
+2. Longer strides (0.65 s gait cycle) at 0.13 m/s, being trained.
+3. A crouch that can step to recover from front and back pushes; more push training alone did not help.
 4. Getting up, once there is a shell model.
 5. Before any hardware test: measure the real motors, set P to about 3200 and D to 0 to match the simulation, and check current and temperature.
 
