@@ -38,7 +38,7 @@ Everything below is **simulation only**. No policy has run on a real robot.
 | Walk and stop | Works: 0.13 m/s, about ±1.0° side-to-side roll in a demo run, strides of about 82 mm, 2.54 m in 20 s with 55 mm sideways drift (10 of 10 walks) |
 | Turn in place by an angle | Works: 30 / 45 / 90° commands gave 33.5 / 42.4 / 86.0° |
 | Small pushes | Stays up for sudden speed changes of 0.3–0.6 m/s, depending on direction |
-| Faster walk | 0.16 m/s trained and tested (0.157 m/s, 10 of 10 for 15 s) |
+| Faster walk | 0.158 m/s at about ±1.2° roll, strides of about 103 mm (10 of 10 for 15 s); overshoots a 90° turn by 7° ([policy](policies/rom-walk-fast-v1/README.md)) |
 | Crouch | Works: follows a commanded height down to 53 mm lower ([report](docs/experiments/crouch-v1.md)). Separate policy. Walk → crouch → walk works in simulation with a 1 s cross-fade between the policies |
 | Get up from the floor | Does not work; paused until there is a model of the outer shell |
 | Real robot | Not tried |
@@ -104,7 +104,7 @@ All meshes are included. Follow [HEADLESS_TRAINING.md](HEADLESS_TRAINING.md) to 
 | 걷기·정지 | 가능: 0.13 m/s, 좌우 흔들림 시연 1회에서 약 ±1.0°, 보폭 약 82 mm, 20초에 2.54 m, 옆으로 55 mm (10회 모두 성공) |
 | 각도 지정 제자리 회전 | 가능: 30 / 45 / 90° 명령에 33.5 / 42.4 / 86.0° |
 | 약한 밀기 | 방향에 따라 0.3–0.6 m/s의 갑작스러운 속도 변화까지 버팀 |
-| 더 빠른 보행 | 0.16 m/s 학습·시험 완료 (시뮬레이션 0.157 m/s, 15초 10회 모두 성공) |
+| 더 빠른 보행 | 시뮬레이션 0.158 m/s, 좌우 흔들림 약 ±1.2°, 보폭 약 103 mm (15초 10회 모두 성공). 90° 회전은 약 7° 더 돎 ([정책](policies/rom-walk-fast-v1/README.md)) |
 | 웅크리기 | 가능: 명령한 높이로 최대 53 mm까지 낮춤 ([보고서](docs/experiments/crouch-v1.md)). 보행과 별도 정책이며, 1초 동안 두 정책을 섞어 전환하면 시뮬레이션에서 걷기 → 웅크리기 → 걷기가 됨 |
 | 넘어진 뒤 일어서기 | 아직 안 됨. 외피 모델이 나올 때까지 보류 |
 | 실물 로봇 | 시도하지 않음 |

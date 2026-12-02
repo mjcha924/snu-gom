@@ -4,6 +4,7 @@ Newest first. All results are **simulation only** unless a report says otherwise
 
 | Report | What it shows | Robot |
 | --- | --- | --- |
+| [Overnight run, 2–3 December](2026-12-03-overnight.md) | Summary: best walk, fast walk, walk to crouch switching, flat-foot finding | v2_direct_rom, v2_direct_paw |
 | [Crouch](crouch-v1.md) | Crouches to a commanded height, stands back up, and switches to and from walking | v2_direct_rom |
 | [v2_direct walking](v2-direct-walking.md) | Walks at 0.10–0.16 m/s, turns by angle, small pushes, foot contact shape | v2_direct, v2_direct_rom |
 | [Hardware readiness](hardware-readiness-v2.md) | Motor models, randomization, carpet edge, failed get-up attempts | v2 |
