@@ -4,6 +4,10 @@ Select with `SNU_GOM_MODEL=v2_direct_rom`. Only joint limits differ from `v2_dir
 joint frames and motors are identical. `v2_direct` is unchanged, so its checkpoints stay valid.
 To fine-tune a `v2_direct` checkpoint on this model, use `--transfer-model`.
 
+**Seeing the head:** the supplied direct-mount package has no head shell visuals. `snu_gom_v2_direct_rom_full_relative.urdf` adds the
+v2 head shell, ears and nose as visuals only. Masses, collisions and joints are identical, so train with the normal file. The new
+head support plate pokes through the old shell at the front and back.
+
 ## What changed (degrees)
 
 | Joint | v2_direct | v2_direct_rom | Why |
