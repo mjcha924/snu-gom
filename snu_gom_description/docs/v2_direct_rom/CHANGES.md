@@ -44,6 +44,21 @@ may heat the motor.
 
 ## Not checked
 
-Cables, screws, print tolerances, mascot shell, left leg against right leg, pitch combined with hip roll or yaw, and
+Cables, screws, print tolerances, left leg against right leg, pitch combined with hip roll or yaw, and
 real hardware. Effort (0.15 N.m) and velocity (1 rad/s) in the URDF are still placeholders; training uses the
 hardware motor model instead.
+
+## Mascot shell: likely the tighter limit (estimate, 2026-12-02)
+
+The shell is NOT in this URDF's collision shapes, and the limits above ignore it. Checked separately with convex hulls of
+the mascot CAD parts (mascot_2.1.1), left leg, both leg shell pieces assumed rigid and fixed to the foot link:
+
+- The upper leg shell overlaps the belly shell from about hip 20 deg forward / knee 20 deg, and increasingly in deeper
+  crouches (hip 45 / knee 45: about 14 cm3; hip 90 / knee 110: over 100 cm3).
+- Backward hip to -25 deg is clear with the knee straight or at 60 deg. Knee 60 deg with the hip at 0 is clear.
+- Each arm shell already overlaps the body shell slightly at neutral (about 1.1 cm3) and more when turned one way
+  (left: positive, right: negative shoulder angle).
+
+So a deep crouch, sitting and getting up need the shell to be soft, cut away, or split at the thigh. Where the leg shells
+attach and what they are made of are assumptions, not design facts. Walking poses with hip flexion above about 20 deg
+may already touch. Get-up training must add collision for the body, belly, arm, leg and head shells.
