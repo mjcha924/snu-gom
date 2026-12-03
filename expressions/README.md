@@ -14,7 +14,7 @@ policy (`policies/paw-crouch-v1`) balances the legs. Robot model: `v2_direct_paw
 | `wave_high`, `salute_high` | Arm to 90 deg, hand above the shoulder; **bare printed arm only** | 256/256 each |
 
 Every motion also finished 64/64 in nominal physics. Walk, stop, greet, walk on with `paw-stride-v1` (wave, bow and peekaboo tested):
-64/64 nominal, 251/256 randomized. All five falls are within about 1 s of the handover from walking to crouching. Switching directly did
+64/64 nominal, 251/256 randomized. All five falls are 1.0-1.4 s after the handover from walking to crouching. Switching directly did
 best; with the wave, cross-fading over 0.3, 1 and 2 s gave 241, 242 and 180 of 256.
 
 ## The head offset must be hidden from the policy
