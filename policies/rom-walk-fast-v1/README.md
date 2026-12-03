@@ -1,6 +1,6 @@
 # ROM walk fast v1 (0.16 m/s)
 
-Research checkpoint, **simulation only, not run on hardware**. Walks at 0.16 m/s with a 0.65 s gait cycle (about 103 mm stride), turns in
+Research checkpoint, **simulation only, not run on hardware**. Walks at 0.16 m/s with a 0.65 s gait cycle (measured same-foot stride about 50 mm), turns in
 place by a commanded angle and stops. Fine-tuned for 500 updates from `rom-walk-v2` at the higher speed. It overshoots a 90° turn by
 about 7°. Results: [v2_direct walking](../../docs/experiments/v2-direct-walking.md). The `snu_gom_walk` code was last changed in commit `2c28faf`.
 

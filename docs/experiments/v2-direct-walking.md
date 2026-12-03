@@ -19,7 +19,7 @@ Dynamixel motor models at 5 V, randomized physics, mild pushes and a 6 mm carpet
 | Speed in the demo route | 0.096 m/s | 0.100 m/s |
 | 20 s straight walk, 10 walks | 1.96 m, 156 mm drift to one side | 2.01 m, 89 mm drift to the other side |
 | Turn 30 / 45 / 90° | 28.9 / 44.5 / 84.6° | 30.0 / 43.8 / 90.6° |
-| Stride | about 67 mm | about 55 mm |
+| Same-foot stride, measured from contacts | not measured (about 67 mm was speed × cycle) | 37 mm (the 55 mm given earlier was speed × cycle) |
 
 Largest tested push it survived (sudden torso speed change, forward / back / left / right, m/s): standing 0.5 / 0.3 / 0.5 / 0.6,
 walking 0.4 / 0.4 / 0.5 / 0.6.
@@ -57,8 +57,8 @@ Some runs are tested for 15 s because a 20 s walk reaches the back wall of the h
 speed are from one demo route each. Runs tried and not listed: `v2_direct_polish_a` (flatter, but 30° became 40°) and
 `v2_direct_stride_a` (0.65 s gait cycle: ±1.2° roll at 0.091 m/s, 1.87 m in 20 s).
 
-**Longer strides and less roll.** A 0.65 s cycle instead of 0.55 s lengthens the stride (speed × cycle) from about 72 to 82–89 mm at
-0.13 m/s. Adding the stronger tilt penalty cut the roll on the flat foot to ±1.0° in one demo run, with turns off by up to 4.0° (45° to 42.4°,
+**Longer strides and less roll.** Correction, 3 December: a 0.65 s cycle instead of 0.55 s did **not** lengthen the real stride. The 72 and 82–89 mm given
+here earlier were speed × cycle; contact recordings show 48 mm (`rom_walk_a`) and 41 mm (`rom_walk_d`), because the robot takes about four steps per cycle. Adding the stronger tilt penalty cut the roll on the flat foot to ±1.0° in one demo run, with turns off by up to 4.0° (45° to 42.4°,
 90° to 86.0°). On the curved foot it reached ±1.5° but overshot turns by up to 9°.
 
 ## Foot contact shape
