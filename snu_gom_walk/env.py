@@ -244,6 +244,12 @@ class GomEnvCfg(DirectRLEnvCfg):
     knee_min_flex = None
     # bounce_penalty: per touchdown that ends an air phase shorter than 0.1 s (double taps). 0 = off.
     bounce_penalty = 0.0
+    bounce_air_s = 0.1  # air phases shorter than this count as a bounce
+    # contact_weight: reward for foot contacts matching the gait clock. At the default 2.0 the walks took four short steps per cycle
+    # instead of two (2026-12-03 measurement).
+    contact_weight = 2.0
+    # extra_step_penalty: per touchdown outside the last part of that foot's clock swing (an extra step). 0 = off.
+    extra_step_penalty = 0.0
     # surge_weight: penalty x (forward speed - its one-gait-period average)^2, against speeding up and slowing down. 0 = off.
     surge_weight = 0.0
     # stride reward (feet fore-aft at their gait-clock targets): scale (m) and weight. Defaults are the original values.
@@ -1112,7 +1118,7 @@ class GomEnv(DirectRLEnv):
             "tracking": 3.0 * tracking,
             "yaw": (1.5 if self.cfg.steer_commands else 0.5) * yaw - 2.0 * (angular[:, 2] - self.commands[:, 2]).square(),
             "upright": 0.5 * posture,
-            "contact": 2.0 * contact_match,
+            "contact": self.cfg.contact_weight * contact_match,
             "clearance": 2.0 * clearance,
             "stride": self.cfg.stride_weight * stride,
             "height": -100.0 * height_error.square(),
@@ -1171,7 +1177,11 @@ class GomEnv(DirectRLEnv):
             # Per touchdown: 3 x (air time - 80 ms), capped at 0.25 s; flickering contacts earn nothing.
             terms["air_time"] = 3.0 * ((air - 0.08).clamp(0.0, 0.25) * first).sum(dim=-1) / self.step_dt * moving
             if self.cfg.bounce_penalty > 0:
-                terms["bounce"] = -self.cfg.bounce_penalty * ((air < 0.1).float() * first).sum(dim=-1) / self.step_dt * moving
+                terms["bounce"] = -self.cfg.bounce_penalty * ((air < self.cfg.bounce_air_s).float() * first).sum(dim=-1) / self.step_dt * moving
+            if self.cfg.extra_step_penalty > 0:
+                local = torch.remainder(phase[:, None] - torch.tensor([0.10, 0.60], device=self.device), 1.0)
+                expected = (local > 0.20) & (local < 0.50)  # the clock swing ends at 0.35
+                terms["extra_step"] = -self.cfg.extra_step_penalty * (first & ~expected).float().sum(dim=-1) / self.step_dt * moving
             terms["single_support"] = 1.0 * (contacts.sum(dim=-1) == 1).float() * moving
         touchdown, alternating = self.touchdowns.update(
             contacts, heights, self.stepping(), self.reset_terminated,
@@ -1221,7 +1231,7 @@ class GomEnv(DirectRLEnv):
         if self.cfg.push_recovery:
             settled = (self.since_push >= self.cfg.push_recovery_s).float()
             for name in ("contact", "clearance", "stride", "pose", "stand_still", "unloading", "air_time",
-                         "single_support", "turn_steps", "surge", "bounce"):
+                         "single_support", "turn_steps", "surge", "bounce", "extra_step"):
                 if name in terms:
                     terms[name] = terms[name] * settled
         reward = sum(terms.values()) * self.step_dt - self.reset_terminated.float()
