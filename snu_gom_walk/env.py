@@ -108,7 +108,7 @@ def mesh_paw_urdf(rocker_radius=None, hip_pitch_shift=None, mesh_paws=True, neck
     return out
 
 
-def randomization_events(hardware=False, pushes=True):
+def randomization_events(hardware=False, pushes=True, foot_mass=None):
     """Isaac Lab event terms for sim-to-real randomization (ranges are planning guesses, not measurements)."""
     import isaaclab.envs.mdp as mdp
     from isaaclab.managers import EventTermCfg, SceneEntityCfg
@@ -122,6 +122,10 @@ def randomization_events(hardware=False, pushes=True):
         })
         torso_mass = EventTermCfg(func=mdp.randomize_rigid_body_mass, mode="startup", params={
             "asset_cfg": SceneEntityCfg("robot", body_names="base_.*"), "mass_distribution_params": (-0.08, 0.12),
+            "operation": "add",
+        })
+        foot_mass_term = None if foot_mass is None else EventTermCfg(func=mdp.randomize_rigid_body_mass, mode="startup", params={
+            "asset_cfg": SceneEntityCfg("robot", body_names=".*_foot_link"), "mass_distribution_params": tuple(foot_mass),
             "operation": "add",
         })
         torso_com = EventTermCfg(func=mdp.randomize_rigid_body_com, mode="startup", params={
@@ -235,6 +239,18 @@ class GomEnvCfg(DirectRLEnvCfg):
     # The natural_rewards level term is an exp with a ~3 deg scale, so it has almost no gradient at the
     # ~5 deg walking roll; this keeps pulling. 0 = off.
     tilt_weight = 0.0
+    # knee_min_flex: both knees' targets stay at least this far (rad) on their natural bending side (left +, right -), with a
+    # penalty on measured backward bending. None = off. Without it the walks learned a limp with the left knee bent 30 deg backward.
+    knee_min_flex = None
+    # bounce_penalty: per touchdown that ends an air phase shorter than 0.1 s (double taps). 0 = off.
+    bounce_penalty = 0.0
+    # surge_weight: penalty x (forward speed - its one-gait-period average)^2, against speeding up and slowing down. 0 = off.
+    surge_weight = 0.0
+    # stride reward (feet fore-aft at their gait-clock targets): scale (m) and weight. Defaults are the original values.
+    stride_scale = 0.015
+    stride_weight = 2.0
+    # foot_mass_range: with randomize, extra mass (kg) added to each foot link at startup. None = off.
+    foot_mass_range = None
     # head_stabilization: the neck (yaw + pitch; no roll joint) counters torso pitch and heading wobble
     # around a ~1 s smoothed heading, so the head looks steady. Scripted, not a policy action.
     head_stabilization = False
@@ -501,7 +517,8 @@ class GomEnv(DirectRLEnv):
         self.randomizing = cfg.randomize and (not cfg.evaluation or cfg.randomize_in_evaluation)
         if self.randomizing:
             cfg.events = randomization_events(hardware=hardware_limits is not None,
-                                              pushes=cfg.randomize_disturbances and not cfg.push_recovery)
+                                              pushes=cfg.randomize_disturbances and not cfg.push_recovery,
+                                              foot_mass=cfg.foot_mass_range)
         super().__init__(cfg, render_mode, **kwargs)
         self.leg_effort_limits = torch.tensor(self.leg_effort_limits, device=self.device)
         speeds = getattr(cfg.robot.actuators.get("legs"), "velocity_limit_sim", None)
@@ -584,6 +601,8 @@ class GomEnv(DirectRLEnv):
         self.drift_average = torch.zeros(self.num_envs, 2, device=self.device)
         self.schedule_index = torch.full((self.num_envs,), -1, dtype=torch.long, device=self.device)
         self.filtered_targets = self.robot.data.default_joint_pos[:, self.leg_ids].clone()
+        self.knee_columns = [LEG_JOINTS.index("left_knee_pitch_joint"), LEG_JOINTS.index("right_knee_pitch_joint")]
+        self.surge_average = torch.zeros(self.num_envs, device=self.device)
         self.arm_offsets = torch.zeros(self.num_envs, len(self.arm_ids), device=self.device)
         self.last_raw_actions = torch.zeros(self.num_envs, 10, device=self.device)
         self.delay_mask = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
@@ -656,6 +675,10 @@ class GomEnv(DirectRLEnv):
             self.filtered_targets = desired.clone()
         limits = self.robot.data.soft_joint_pos_limits[:, self.leg_ids]
         desired = torch.clamp(desired, limits[..., 0], limits[..., 1])
+        if self.cfg.knee_min_flex is not None:
+            left, right = self.knee_columns
+            desired[:, left] = desired[:, left].clamp_min(self.cfg.knee_min_flex)
+            desired[:, right] = desired[:, right].clamp_max(-self.cfg.knee_min_flex)
         previous = self.targets[:, self.leg_ids]
         max_change = self.leg_speed_limits * self.step_dt
         self.targets[:, self.leg_ids] = previous + torch.clamp(desired - previous, -max_change, max_change)
@@ -1072,7 +1095,7 @@ class GomEnv(DirectRLEnv):
             centers - self.robot.data.root_pos_w[:, None],
         )
         foot_x_error = relative[..., 0] - self.nominal_foot_centers[None, :, 0] - desired_x
-        stride = torch.exp(-(foot_x_error / 0.015).square()).mean(dim=-1)
+        stride = torch.exp(-(foot_x_error / self.cfg.stride_scale).square()).mean(dim=-1)
         slip = (self.robot.data.body_lin_vel_w[:, self.foot_ids, :2].square().sum(dim=-1) * contacts).sum(dim=-1)
         if self.reference_table is not None:
             corners = self.foot_corners_world()
@@ -1091,7 +1114,7 @@ class GomEnv(DirectRLEnv):
             "upright": 0.5 * posture,
             "contact": 2.0 * contact_match,
             "clearance": 2.0 * clearance,
-            "stride": 2.0 * stride,
+            "stride": self.cfg.stride_weight * stride,
             "height": -100.0 * height_error.square(),
             "vertical": -2.0 * velocity[:, 2].square(),
             "angular": -0.03 * angular[:, :2].square().sum(dim=-1),
@@ -1133,12 +1156,22 @@ class GomEnv(DirectRLEnv):
             terms["stand_still"] = -0.05 * self.robot.data.joint_vel[:, self.leg_ids].square().sum(dim=-1) * standing
         if self.cfg.tilt_weight > 0:
             terms["tilt"] = -self.cfg.tilt_weight * gravity[:, :2].square().sum(dim=-1)
+        if self.cfg.knee_min_flex is not None:
+            left, right = self.knee_columns
+            q = self.robot.data.joint_pos[:, self.leg_ids]
+            back = (self.cfg.knee_min_flex - q[:, left]).clamp_min(0) + (self.cfg.knee_min_flex + q[:, right]).clamp_min(0)
+            terms["knee_back"] = -10.0 * back
+        if self.cfg.surge_weight > 0:
+            self.surge_average += (self.step_dt / self.cfg.gait_period) * (velocity[:, 0] - self.surge_average)
+            terms["surge"] = -self.cfg.surge_weight * (velocity[:, 0] - self.surge_average).square() * self.stepping().float()
         if self.cfg.step_rewards:
             moving = self.stepping().float()
             first = self.contacts.compute_first_contact(self.step_dt)[:, self.contact_foot_ids]
             air = self.contacts.data.last_air_time[:, self.contact_foot_ids]
             # Per touchdown: 3 x (air time - 80 ms), capped at 0.25 s; flickering contacts earn nothing.
             terms["air_time"] = 3.0 * ((air - 0.08).clamp(0.0, 0.25) * first).sum(dim=-1) / self.step_dt * moving
+            if self.cfg.bounce_penalty > 0:
+                terms["bounce"] = -self.cfg.bounce_penalty * ((air < 0.1).float() * first).sum(dim=-1) / self.step_dt * moving
             terms["single_support"] = 1.0 * (contacts.sum(dim=-1) == 1).float() * moving
         touchdown, alternating = self.touchdowns.update(
             contacts, heights, self.stepping(), self.reset_terminated,
@@ -1188,7 +1221,7 @@ class GomEnv(DirectRLEnv):
         if self.cfg.push_recovery:
             settled = (self.since_push >= self.cfg.push_recovery_s).float()
             for name in ("contact", "clearance", "stride", "pose", "stand_still", "unloading", "air_time",
-                         "single_support", "turn_steps"):
+                         "single_support", "turn_steps", "surge", "bounce"):
                 if name in terms:
                     terms[name] = terms[name] * settled
         reward = sum(terms.values()) * self.step_dt - self.reset_terminated.float()
@@ -1242,6 +1275,7 @@ class GomEnv(DirectRLEnv):
         self.turn_reference_error[env_ids] = 0
         self.previous_yaw_rate[env_ids] = 0
         self.drift_average[env_ids] = 0
+        self.surge_average[env_ids] = 0
         self.schedule_index[env_ids] = -1
         if self.cfg.steer_commands and self.cfg.task == "walk" and not self.cfg.evaluation:
             self.draw_commands(env_ids, reset=True)

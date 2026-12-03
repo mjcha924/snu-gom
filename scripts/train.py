@@ -64,6 +64,13 @@ def main():
     parser.add_argument("--step-rewards", action="store_true", help="reward foot air time at touchdown and single support")
     parser.add_argument("--foot-clearance", type=float, help="swing sole height target (m) for the gait-clock rewards")
     parser.add_argument("--tilt-weight", type=float, default=0.0, help="quadratic torso tilt penalty weight (x tilt^2, rad); 0 = off")
+    parser.add_argument("--knee-min-flex", type=float, help="keep both knees at least this far (rad) on their natural bending side")
+    parser.add_argument("--bounce-penalty", type=float, default=0.0, help="penalty per touchdown after less than 0.1 s in the air (double taps)")
+    parser.add_argument("--surge-weight", type=float, default=0.0, help="penalty on forward speed varying within a gait cycle")
+    parser.add_argument("--stride-scale", type=float, default=0.015, help="stride reward scale (m)")
+    parser.add_argument("--stride-weight", type=float, default=2.0)
+    parser.add_argument("--foot-mass-range", type=float, nargs=2, metavar=("LOW", "HIGH"), help="with --randomize: extra foot mass (kg)")
+    parser.add_argument("--mirror-loss", type=float, default=0.0, help="left-right symmetry loss weight (0 = off)")
     parser.add_argument("--natural-rewards", action="store_true", help="level torso, low roll/pitch rate and sideways velocity, still when stopped")
     parser.add_argument("--head-stabilization", action="store_true", help="neck counters torso pitch and heading wobble (scripted)")
     parser.add_argument("--command-resample", type=float, help="seconds between new forward commands during training (includes stops)")
@@ -227,6 +234,9 @@ def main():
         cfg.step_rewards = args.step_rewards
         cfg.natural_rewards = args.natural_rewards
         cfg.tilt_weight = args.tilt_weight
+        cfg.knee_min_flex, cfg.bounce_penalty, cfg.surge_weight = args.knee_min_flex, args.bounce_penalty, args.surge_weight
+        cfg.stride_scale, cfg.stride_weight = args.stride_scale, args.stride_weight
+        cfg.foot_mass_range = args.foot_mass_range
         cfg.head_stabilization = args.head_stabilization
         cfg.command_resample_s = args.command_resample
         cfg.stop_probability = args.stop_probability
@@ -254,6 +264,11 @@ def main():
             cfg.scene.env_spacing = 5.0
         agent = agent_config(init_std=args.init_std, entropy_coef=args.entropy_coef)
         agent["seed"] = args.seed
+        if args.mirror_loss > 0:
+            agent["algorithm"]["symmetry_cfg"] = {
+                "use_data_augmentation": False, "use_mirror_loss": True, "mirror_loss_coeff": args.mirror_loss,
+                "data_augmentation_func": "snu_gom_walk.symmetry:mirror",
+            }
         agent["device"] = args.device
         settings = {"task": cfg.task, "speed": cfg.speed, "seed": cfg.seed,
                     "stiffness": cfg.stiffness, "damping": cfg.damping, "gait_period": cfg.gait_period,
@@ -335,6 +350,10 @@ def main():
             settings["natural_rewards"] = True
         if cfg.tilt_weight > 0:
             settings["tilt_weight"] = cfg.tilt_weight
+        for name, default in (("knee_min_flex", None), ("bounce_penalty", 0.0), ("surge_weight", 0.0), ("stride_scale", 0.015),
+                              ("stride_weight", 2.0), ("foot_mass_range", None)):
+            if getattr(cfg, name) != default:
+                settings[name] = getattr(cfg, name)
         if cfg.head_stabilization:
             settings["head_stabilization"] = True
         if cfg.action_filter or cfg.action_rate_weight != 0.02:
