@@ -15,8 +15,15 @@ Trained in stages from `paw_walk_d`: `fluid_a` and `fluid_b` (no backward knees,
 | Straight walk, 10 of 10 survived | 2.00 m in 15 s, +20 mm | 2.14 m in 13 s, +70 mm (+9 to +113) |
 | 45 / 90 / −90° turns | 90° gave 98.9° | 43.7 / 86.1 / −86.2° |
 
-Gait numbers come from one demo route. Known weaknesses: a sideways push to the left while walking is survived only up to 0.3 m/s (one trial
-per size), and a continuous 0.3 rad/s turn in place turns at about 31 deg/s instead of 17. Not tested: heavier feet, crouch switching.
+Gait numbers come from one demo route. Follow-up checks:
+
+- **Sideways pushes while walking depend on the moment in the step, not on the side.** At four push times (3.00, 3.14, 3.28, 3.42 s) the largest
+  survived push was 0.3 / 0.4 / 0.6 / 0.4 m/s to the left and 0.6 / 0.5 / 0.3 / 0.4 m/s to the right (one trial per size).
+- **Continuous turning in place overshoots.** Commands of 5.7 / 11.5 / 17.2 / 22.9 deg/s left gave 9.8 / 20.8 / 31 / 41 deg/s; 5.7 / 11.5 / 17.2 / 22.9
+  right gave 6.6 / 18 / 31 / 42. Correct the command with a lookup table. Turning by a set angle is not affected.
+- **Switching to `paw-crouch-v1` and back** without a blend: 64/64 nominal, 62/64 randomized.
+
+Not tested: a separate sweep of heavier feet (training covered 43-110 g).
 
 ```bash
 SNU_GOM_MODEL=v2_direct_paw "$SNU_GOM_PYTHON" scripts/play.py --checkpoint policies/paw-stride-v1/model.pt --seconds 13 --episodes 10 --headless
