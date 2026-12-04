@@ -1,12 +1,12 @@
 # How SNU GOM learned to walk / 스누곰 강화학습
 
-[Home](../README.md) · [Experiment reports](experiments/README.md) · [Setup and training](../HEADLESS_TRAINING.md) · [Current best policy](../policies/cadence-walk-v1/README.md)
+[Home](../README.md) · [Experiment reports](experiments/README.md) · [Setup and training](../HEADLESS_TRAINING.md) · [Current walk policy](../policies/paw-stride-v1/README.md)
 
 **Everything here is simulation only.** No policy has run on a real robot. / **모두 시뮬레이션 결과**이며 실물에서 실행한 정책은 없습니다.
 
-![The current walk: straight, turn right 90°, straight, turn left 45°, walk while turning, stop](media/route.gif)
+![The current walk: straight, turn right 90°, straight, turn left 45°, walk while turning, stop](media/paw-route.gif)
 
-*Current best policy (`cadence-walk-v1`) on `v2_direct_rom`. Recorded Isaac Sim 5.1 physics, replayed in Isaac Sim 6.2. The head shell is for display.*
+*Current walk (`paw-stride-v1`) on `v2_direct_paw`, the robot on its curved paws. Recorded Isaac Sim 5.1 physics, replayed in Isaac Sim 6.2. The head shell is for display.*
 
 **Contents:** [The policy](#the-policy) · [What it is rewarded for](#what-it-is-rewarded-for) · [Making the simulation harder](#making-the-simulation-harder) · [Progression](#progression) · [What did not work](#what-did-not-work) · [Papers and open source](#papers-and-open-source) · [Next](#next) · [한국어 요약](#한국어-요약)
 
@@ -59,6 +59,7 @@ Code: [env.py](../snu_gom_walk/env.py) (observations, rewards), [agent.py](../sn
 | Follow the command | Match forward and sideways speed and heading; low average drift over one gait cycle |
 | Take real steps | Contacts that follow the gait clock, foot lift, foot placement, time in the air, one foot down at a time |
 | Stay level | Upright torso plus a strong quadratic tilt penalty (weight 100) |
+| Walk evenly | Longer foot placement; one footfall per foot per gait cycle; penalties for quick re-touchdowns, speed surges within a step and knees bending backwards; a left-right mirror loss in PPO |
 | Turn by stepping | Follow a turn plan tied to the footsteps; penalties for twisting a planted foot and for extra steps |
 | Be gentle on motors | Penalties for jerky actions, torque and working near the torque limit |
 | Stand still | Penalty for joint motion when told to stop |
@@ -78,7 +79,9 @@ For one second after a training push, the footstep rewards are switched off so t
 | Pushes (sudden torso speed change) | Up to 0.4 m/s standing, 0.1 m/s walking, every 5–10 s |
 | Floor | 6 mm rug edge |
 
-These ranges are planning guesses, not measurements of the real robot. They are the settings of the current best policy.
+| Foot mass | 43–110 g (the printed paw's weight is not known) |
+
+These ranges are planning guesses, not measurements of the real robot. They are the settings of the current walk.
 
 ## Progression
 
@@ -103,6 +106,14 @@ These ranges are planning guesses, not measurements of the real robot. They are 
 <td><b>5. Turning by angle.</b> Turns in place by a commanded angle using footsteps.</td>
 <td><b>6. Level walk.</b> Side-to-side roll cut from ±4.7° to ±1.8° (2 December). Clips 5 and 6 show this policy.</td>
 </tr>
+<tr>
+<td colspan="2"><img src="media/paw-walk.gif" alt="Curved-paw walk with even strides"></td>
+<td><img src="media/greetings.gif" alt="Greeting motions"></td>
+</tr>
+<tr>
+<td colspan="2"><b>9. Curved paws, even strides.</b> 93 mm strides, no backward knees (4 December).</td>
+<td><b>Greetings.</b> Scripted arms and head on top of the crouch policy.</td>
+</tr>
 </table>
 
 | Stage | What changed | Result | Report |
@@ -113,9 +124,11 @@ These ranges are planning guesses, not measurements of the real robot. They are 
 | 4. Hardware models | Motor models, rug raised 2 → 4 → 6 mm, then randomization, then pushes, noise and delay | 20/20 on the rug, 2.06 m, but veers 22° in 20 s | [Hardware readiness](experiments/hardware-readiness-v2.md) |
 | 5. Steering | Turning and heading commands from the first stage; turns tied to footsteps | Heading error 0.4° in 20 s at the 6 mm rug stage | [Code](../snu_gom_walk/env.py) |
 | 6. New torso | Fine-tuned for `v2_direct`, the direct-mount torso | ±4.7° roll, 1.96 m in 20 s | [v2_direct walking](experiments/v2-direct-walking.md) |
-| **7. `cadence`, current best** | Strong tilt penalty and a faster 0.55 s gait cycle | **±1.8° roll**, 2.01 m in 20 s, turns of 30/45/90° gave 30.0/43.8/90.6° | [v2_direct walking](experiments/v2-direct-walking.md) |
+| 7. `cadence` | Strong tilt penalty and a faster 0.55 s gait cycle | ±1.8° roll, 2.01 m in 20 s, turns of 30/45/90° gave 30.0/43.8/90.6°. Measured stride only 41–50 mm | [v2_direct walking](experiments/v2-direct-walking.md) |
+| 8. Curved paws | Same training on `v2_direct_paw`, the robot standing on its real paw shape | ±1.5° roll, but short uneven steps (37 mm stride), extra footfalls and a left knee bending backwards | [Curved-paw walking](experiments/curved-paw-walking.md) |
+| **9. `stride_e`, current** | Knee limit, mirror loss, contacts tied to the gait clock, stride reward, random foot mass | **Even 93 mm strides (46 / 43 mm steps)**, 0.17 m/s, ±3.0° roll, no backward knees | [Curved-paw walking](experiments/curved-paw-walking.md) |
 
-Stages 4–7 start from earlier weights instead of from scratch. The ± roll figures are 1.41 × RMS, so 7° RMS in stage 3 is about
+Stages 4–9 start from earlier weights instead of from scratch. The ± roll figures are 1.41 × RMS, so 7° RMS in stage 3 is about
 ±10°. The stages used different robots and floors, so treat the trend as approximate.
 
 ## What did not work
@@ -147,13 +160,14 @@ Stages 4–7 start from earlier weights instead of from scratch. The ± roll fig
 | [Isaac Lab](https://github.com/isaac-sim/IsaacLab) and Isaac Sim | Physics, parallel environments, randomization |
 | [RSL-RL](https://github.com/leggedrobotics/rsl_rl) | The PPO training code ([PPO paper](https://arxiv.org/abs/1707.06347)) |
 | [Rhoban BAM](https://github.com/Rhoban/bam) (Apache-2.0) | Fitted XL330 motor model, pinned to one commit. The XC330 uses the same equations with datasheet figures and estimated friction |
+| RSL-RL symmetry module ([Mittal et al., ICRA 2024](https://arxiv.org/abs/2403.04359)) | Left-right mirror loss for even steps in the current walk; we use the loss only, without mirrored training data |
 | [Placo](https://github.com/Rhoban/placo) (MIT) | Walk planner that showed the legs cannot shift the body sideways with flat feet |
 
 **Ideas we adapted**
 
 | Source | What we took | What differs |
 | --- | --- | --- |
-| [BD-X, Grandia et al., RSS 2024](https://www.roboticsproceedings.org/rss20/p103.html) | Same five-joint leg without ankle roll. Gait clock and foot contacts as rewards, ending episodes on body contact instead of on any lean, separate policies per skill | BD-X tracks artist-made motion. Our style reward copied one of our own earlier walks; the current best walk was trained without it, starting from a walk that had it |
+| [BD-X, Grandia et al., RSS 2024](https://www.roboticsproceedings.org/rss20/p103.html) | Same five-joint leg without ankle roll. Gait clock and foot contacts as rewards, ending episodes on body contact instead of on any lean, separate policies per skill | BD-X tracks artist-made motion. Our style reward copied one of our own earlier walks; the later walks were trained without it, starting from a walk that had it |
 | [Learning to Walk in Minutes, Rudin et al.](https://proceedings.mlr.press/v164/rudin22a.html) | Many robots in parallel on one GPU; raising difficulty in stages | Their robot is a quadruped; our stages are chosen by hand |
 | [DeepMimic, Peng et al., 2018](https://xbpeng.github.io/projects/DeepMimic/index.html) | The idea of rewarding closeness to a reference motion | Used in the v1 runs and in the style stages before the current walk; dropped in the last stage |
 | [Open Duck Mini](https://github.com/apirrone/Open_Duck_Mini), its [training code](https://github.com/apirrone/Open_Duck_Playground) and [reference generator](https://github.com/apirrone/Open_Duck_reference_motion_generator) | Position targets around a home pose, limited target speed, action delay, careful motor modelling, Placo as a reference tool | Different motors and geometry; no Open Duck weights or motion are used |
@@ -165,9 +179,10 @@ More: [detailed BD-X and Olaf guide](PAPER_NOTES_BD-X_OLAF.md) · [full reading 
 
 ## Next
 
-1. Longer strides and a 0.13 m/s walk. The runs are trained and being evaluated.
-2. Crouching with both feet planted, up to about 53 mm lower. It works in first tests ([report](experiments/crouch-v1.md)); next is switching between walking and crouching.
-3. Move the walk to `v2_direct_rom`, which has wider joint limits.
+1. Fewer falls at the switch from walking to crouching (5 in 256 with randomized physics).
+2. A higher wave with the body shell on: the tilted shoulder brings the hand in front of the face, so the arm shell meets the head
+   from about 65° forward. A 15° or 0° shoulder bracket would let the arm go straight up.
+3. Weigh a printed paw and retest with that foot mass.
 4. Getting up, once there is a shell model.
 5. Before any hardware test: measure the real motors, set P to about 3200 and D to 0 to match the simulation, and check current and temperature.
 
@@ -175,6 +190,7 @@ More: [detailed BD-X and Olaf guide](PAPER_NOTES_BD-X_OLAF.md) · [full reading 
 
 - **정책:** 45개 관측값을 받아 초당 50번 다리 관절 10개의 목표 각도를 내는 작은 신경망(128-128-64)입니다. 팔과 머리는 스크립트로 움직입니다.
 - **학습:** Isaac Lab에서 로봇 1024대를 동시에 시뮬레이션하고 RSL-RL의 PPO로 학습합니다. 마찰, 질량, 전압, 모터 게인, 센서 잡음, 지연, 밀기를 무작위로 바꿉니다.
-- **발전 과정:** 미끄러짐 → 스크립트 보행 실패 → 빠른 동적 걸음 → 모터 모델과 6 mm 카펫 → 각도 지정 회전 → 좌우 흔들림 ±4.7°에서 ±1.8°로 감소.
+- **발전 과정:** 미끄러짐 → 스크립트 보행 실패 → 빠른 동적 걸음 → 모터 모델과 6 mm 카펫 → 각도 지정 회전 → 좌우 흔들림 ±4.7°에서 ±1.8°로 감소 → 실제 곰 발바닥 모양으로 교체 → 고른 93 mm 보폭(현재 정책 `paw-stride-v1`).
+- **인사 동작:** 팔과 머리는 스크립트로, 균형은 웅크리기 정책이 잡습니다. 손 흔들기, 경례, 인사, 까꿍 등.
 - **아직 안 되는 것:** 넘어진 뒤 일어서기는 모든 시도가 실패했습니다.
 - **직접 사용한 오픈소스:** Isaac Lab, RSL-RL, Rhoban BAM, Placo. **참고한 연구:** BD-X, Learning to Walk in Minutes, DeepMimic, Open Duck Mini, Microduck. Olaf는 읽었지만 아직 적용하지 않았습니다.

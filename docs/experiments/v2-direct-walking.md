@@ -8,7 +8,7 @@
 
 `v2_direct_cadence` on `v2_direct_rom` (recorded Isaac Sim 5.1 physics, replayed in Isaac Sim 6.2; the head shell is added for display).
 
-## Result of `v2_direct_cadence`, the current best walk
+## Result of `v2_direct_cadence`, the best flat-foot walk (superseded by [curved-paw walking](curved-paw-walking.md))
 
 Checkpoint: [policies/cadence-walk-v1](../../policies/cadence-walk-v1/README.md). Command 0.1 m/s, gait period 0.55 s, trained with
 Dynamixel motor models at 5 V, randomized physics, mild pushes and a 6 mm carpet edge.
