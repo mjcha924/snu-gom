@@ -18,6 +18,14 @@ class ExpressionMotionTest(unittest.TestCase):
                 curve = self.curve(name)
                 np.testing.assert_allclose(curve[[0, -1]], 0, atol=1e-9)
 
+    def test_high_arm_only_with_the_head_raised(self):
+        for name in NEEDS_BARE_ARM:
+            for t in np.arange(0, duration(name), 0.02):
+                p = pose(name, t)
+                if p["right"] > 90:
+                    self.assertLessEqual(p["yaw"], -5, f"{name} t={t:.2f}")
+                    self.assertLessEqual(p["pitch"], -20, f"{name} t={t:.2f}")
+
     def test_ranges_and_speeds(self):
         for name in MOTIONS:
             with self.subTest(name):

@@ -13,8 +13,12 @@ import numpy as np
 CHANNELS = ("left", "right", "yaw", "pitch", "drop")
 # With the mascot arm shell the arm comes within 5 mm of the head shell from 65-90 deg forward, depending on the head pose.
 SHELL_SAFE_ARM = 60.0
-# Bare printed arm: within 5 mm of the head shell from 105-135 deg forward; at 100 the hand touched the head in simulation.
-BARE_ARM = 90.0
+# Bare printed arm, right arm, CAD gap to the head: with the head straight it touches the simulator's head box from 100 deg
+# (the box is bigger than the rounded shell). Turning the head toward the raised arm helps that arm but swings the box's back
+# corner into the other arm. Head turned 8 deg toward the raised arm and tipped 22 deg up leaves 6-7 mm to both arm boxes
+# at 110 deg, so the high motions hold that head pose while the arm is up.
+BARE_ARM = 110.0
+HIGH_HEAD = {"yaw": -8, "pitch": -22}
 MAX_DROP_RATE = 90.0  # mm/s peak; the crouch policy was trained up to 70, so faster parts rely on the simulation test
 MAX_ARM_RATE = 344.0  # deg/s = 6 rad/s, the shoulder speed limit used for walking
 MAX_HEAD_RATE = 230.0  # deg/s = 4 rad/s
@@ -60,16 +64,17 @@ MOTIONS = {
         (1.9, {"yaw": -25, "pitch": -8, "left": 0, "right": 20}), (2.6, {}), (3.0, {"yaw": 0, "pitch": 10, "right": 0}),
         (3.25, {"pitch": -4}), (3.5, {"pitch": 10}), (4.1, {"pitch": 0, "drop": 0}),
     ],
-    # Bare printed arm only: the hand comes up beside the head. Needs a shoulder range beyond the current +-60 deg.
+    # Bare printed arm only: the hand comes up beside the head, head turned toward it and chin up; nod after the arm is down.
     "salute_high": [
-        (0.0, {}), (0.4, {"drop": 12, "pitch": 8}), (0.95, {"drop": 0, "right": BARE_ARM, "pitch": -14, "yaw": -8}),
-        (2.2, {}), (2.45, {"pitch": -8}), (2.7, {"pitch": -14}), (3.0, {}), (3.55, {"right": 0, "pitch": 0, "yaw": 0}),
+        (0.0, {}), (0.4, {"drop": 12, "pitch": 8}), (0.75, {"drop": 0, **HIGH_HEAD}), (1.45, {"right": BARE_ARM}),
+        (2.7, {}), (3.4, {"right": 0}), (3.7, {"yaw": 0, "pitch": 10}), (4.0, {"pitch": -6}), (4.3, {"pitch": 0}),
     ],
     # Bare printed arm only: wave with the hand above the shoulder.
     "wave_high": [
-        (0.0, {}), (0.35, {"drop": 8, "pitch": 5, "right": -10}), (1.0, {"drop": 0, "right": BARE_ARM, "yaw": -14, "pitch": -12}),
-        (1.3, {"right": 55}), (1.6, {"right": BARE_ARM}), (1.9, {"right": 55}), (2.2, {"right": BARE_ARM}), (2.5, {"right": 55}),
-        (2.8, {"right": BARE_ARM}), (3.1, {"right": 55}), (3.4, {"right": BARE_ARM}), (4.1, {"right": 0, "yaw": 0, "pitch": 12}), (4.5, {"pitch": 0}),
+        (0.0, {}), (0.35, {"drop": 8, "pitch": 5, "right": -10}), (0.8, {"drop": 0, **HIGH_HEAD, "right": 40}), (1.25, {"right": BARE_ARM}),
+        (1.55, {"right": 70}), (1.85, {"right": BARE_ARM}), (2.15, {"right": 70}), (2.45, {"right": BARE_ARM}), (2.75, {"right": 70}),
+        (3.05, {"right": BARE_ARM}), (3.35, {"right": 70}), (3.65, {"right": BARE_ARM}), (4.3, {"right": 0}),
+        (4.7, {"yaw": 0, "pitch": 12}), (5.1, {"pitch": 0}),
     ],
 }
 NEEDS_BARE_ARM = ("salute_high", "wave_high")
