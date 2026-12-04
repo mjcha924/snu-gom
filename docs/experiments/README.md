@@ -4,6 +4,7 @@ Newest first. All results are **simulation only** unless a report says otherwise
 
 | Report | What it shows | Robot |
 | --- | --- | --- |
+| [Get-up feasibility](getup-statics.md) | Static torque and balance for rising from a squat: motors have a 3× margin; balance below 90 mm hip height is the limit | v2_direct_paw |
 | [Curved-paw walking](curved-paw-walking.md) | Current walk: even 93 mm strides on the curved paws, push timing, turn-rate correction | v2_direct_paw |
 | [Greeting motions](../../expressions/README.md) | Wave, salute, bow, peekaboo and more, balanced by the crouch policy | v2_direct_paw |
 | [Crouch](crouch-v1.md) | Crouches to a commanded height and stands back up | v2_direct_rom |
