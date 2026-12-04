@@ -1,13 +1,14 @@
 # v2_direct walking (December 2026)
 
+[How the policy works and how it got here](../RL.md)
+
 **Simulation only.** Nothing here has run on a real robot. / **시뮬레이션 결과만** 있으며 실물에서는 실행하지 않았습니다.
 
-![Walk, turn and stop on v2_direct_rom](media/v2-direct-walk/walk.png)
+![Walk, turn right 90°, walk, turn left 45°, walk while turning, stop](../media/route.gif)
 
-[Video: walk, turn right 90°, walk, turn left 45°, walk while turning, stop](media/v2-direct-walk/walk-turn-stop.mp4)
-(recorded Isaac Sim 5.1 physics, replayed in Isaac Sim 6.2; the head shell is added for display).
+`v2_direct_cadence` on `v2_direct_rom` (recorded Isaac Sim 5.1 physics, replayed in Isaac Sim 6.2; the head shell is added for display).
 
-## Result of `v2_direct_cadence`, the current best walk
+## Result of `v2_direct_cadence`, the best flat-foot walk (superseded by [curved-paw walking](curved-paw-walking.md))
 
 Checkpoint: [policies/cadence-walk-v1](../../policies/cadence-walk-v1/README.md). Command 0.1 m/s, gait period 0.55 s, trained with
 Dynamixel motor models at 5 V, randomized physics, mild pushes and a 6 mm carpet edge.
@@ -33,9 +34,9 @@ changes at once, so this does not show which change mattered. See
 ## Runs after it
 
 - `v2_direct_polish_a` (finished): flatter (±1.4° roll) but overshoots small turns (30° became 40.2°). Not adopted.
-- `v2_direct_polish_b` (finished) and `v2_direct_stride_a` (0.65 s steps, finished): not evaluated yet.
-- `v2_direct_stride_b` (0.13 m/s): in training when this was written, 2 December 2026, 21:30 KST.
-- Crouch (`--task crouch`, up to 52.6 mm lower on `v2_direct_rom`): implemented and smoke-tested, training queued.
+- `v2_direct_polish_b`, `v2_direct_stride_a` (0.65 s gait cycle) and `v2_direct_stride_b` (0.13 m/s): finished, evaluation still running
+  when this was written, 2 December 2026, 23:00 KST.
+- Crouch (`--task crouch`, up to 52.6 mm lower on `v2_direct_rom`): works in its first tests, see the [crouch report](crouch-v1.md).
 
 ## Known limits
 

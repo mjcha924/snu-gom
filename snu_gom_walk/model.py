@@ -25,6 +25,10 @@ MODELS = {
     # placeholders. Geometry, masses and motors are identical. See snu_gom_description/docs/v2_direct_rom/CHANGES.md.
     "v2_direct_rom": dict(urdf="snu_gom_description/urdf/snu_gom_v2_direct_rom_relative.urdf",
                           config="snu_gom_description/config/v2_direct_rom"),
+    # v2_direct_paw (experiment): v2_direct_rom with the v2 paw shell underside as the foot contact shape instead of the
+    # flat sole pad box + rim hull of the direct-mount package. Masses unchanged.
+    "v2_direct_paw": dict(urdf="snu_gom_description/urdf/snu_gom_v2_direct_paw_relative.urdf",
+                          config="snu_gom_description/config/v2_direct_paw"),
 }
 MODEL_VERSION = os.environ.get("SNU_GOM_MODEL", "v2")
 if MODEL_VERSION not in MODELS:

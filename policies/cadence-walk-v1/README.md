@@ -1,4 +1,4 @@
-# Cadence walk v1 (current best walk)
+# Cadence walk v1 (best flat-foot walk; the current walk is [paw-stride-v1](../paw-stride-v1/README.md))
 
 Research checkpoint, **simulation only, not run on hardware**. Walks, turns in place by a commanded angle and stops.
 Results: [v2_direct walking](../../docs/experiments/v2-direct-walking.md).

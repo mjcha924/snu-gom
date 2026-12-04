@@ -1,51 +1,81 @@
+<div align="center">
+
 # SNU GOM · 스누곰
 
-**A small bear-inspired robot that walks, looks at people and interacts at home.**
+**A 44 cm bear robot that walks, greets people and interacts at home.**
 
-[English](#english) · [한국어](#한국어) · [Experiment reports](docs/experiments/README.md) · [Setup and training](HEADLESS_TRAINING.md) · [Contributing](CONTRIBUTING.md)
+<img src="docs/media/paw-walk.gif" alt="SNU GOM walking on its curved paws in simulation" width="600">
 
-![SNU GOM v2_direct_rom walking in simulation](docs/experiments/media/v2-direct-walk/walk.png)
+[How it learned to walk](docs/RL.md) · [Experiments](docs/experiments/README.md) · [Greeting motions](expressions/README.md) · [Setup and training](HEADLESS_TRAINING.md)
 
-*Simulation, not a photograph. [Watch it walk, turn and stop](docs/experiments/media/v2-direct-walk/walk-turn-stop.mp4).*
+[English](#english) · [한국어](#한국어)
+
+</div>
+
+<table>
+<tr>
+<td width="50%"><img src="docs/media/greetings.gif" alt="Bow, peekaboo, happy bounce and high wave"></td>
+<td width="50%"><img src="docs/media/paw-route.gif" alt="Walking a route with turns"></td>
+</tr>
+<tr>
+<td align="center">Greetings: bow, peekaboo, happy bounce, wave</td>
+<td align="center">Walk, turn right 90°, walk, turn left 45°, walk while turning, stop</td>
+</tr>
+</table>
+
+*All clips are simulation, not a real robot, shown without the outer body shell. 모든 영상은 시뮬레이션이며 외피 없이 보여 줍니다.*
 
 <a id="english"></a>
 
-## Status (2 December 2026)
+## Status (4 December 2026)
 
 Everything below is **simulation only**. No policy has run on a real robot.
 
 | Skill | Status |
 | --- | --- |
-| Walk and stop | Works: 0.10 m/s, about ±1.8° side-to-side roll, about 2 m in 20 s with some sideways drift |
-| Turn in place by an angle | Works: 30 / 45 / 90° commands gave 30.0 / 43.8 / 90.6° |
-| Small pushes | Stays up for sudden speed changes of 0.3–0.6 m/s, depending on direction |
-| Faster walk, longer strides | In training |
-| Crouch | Code ready, training queued |
+| Walk and stop | Works: 0.17 m/s, even 93 mm strides (46 / 43 mm steps), ±3.0° side-to-side roll, 10/10 straight walks of 13 s |
+| Turn | Works: by an angle (45 / 90 / −90° gave 43.7 / 86.1 / −86.2°) or at a set rate with a [correction table](controls/turn_rate.py) |
+| Pushes | Walking: survives sudden sideways speed changes of 0.3–0.6 m/s depending on the moment in the step. Standing: 0.5–0.6 m/s |
+| Crouch | Works: down to 53 mm lower, separate policy. Switching from walking and back: 64/64, 62/64 with randomized physics |
+| Greetings | Works: wave, salute, bow, peekaboo, happy bounce, curious look; arms and head scripted, crouch policy balances ([details](expressions/README.md)) |
 | Get up from the floor | Does not work; paused until there is a model of the outer shell |
 | Real robot | Not tried |
 
-Details: [v2_direct walking report](docs/experiments/v2-direct-walking.md) · [current best policy](policies/cadence-walk-v1/README.md)
+Details: [curved-paw walking report](docs/experiments/curved-paw-walking.md) · [current walk policy](policies/paw-stride-v1/README.md) · [policy and progression](docs/RL.md)
 
 ## The robot
 
-| Part | Current model (`v2_direct_rom`) |
+| Part | Current model (`v2_direct_paw`) |
 | --- | --- |
-| Joints | 14: five per leg (hip yaw, roll, pitch, knee, ankle pitch), neck yaw and pitch, one shoulder per arm. No ankle roll. |
+| Size | About 44 cm tall, 27 cm across the arms, 19 cm front to back (with the body shell) |
+| Joints | 14: five per leg (hip yaw, roll, pitch, knee, ankle pitch), neck yaw and pitch, one shoulder per arm. No ankle roll |
+| Feet | Curved bear paws: the paw underside is the contact shape |
 | Motors | 4 XC330-M288-T (hip pitch, knee), 10 XL330-M288-T (the rest), on regulated 5 V |
 | Mass | 1.245 kg estimated from CAD and allowances, not weighed |
-| Control | Policy at 50 Hz, physics at 500 Hz |
+| Control | Legs: policy at 50 Hz. Arms and head: scripted. Physics at 500 Hz |
 
 Choose a model with `SNU_GOM_MODEL`:
 
 | Name | What it is |
 | --- | --- |
-| `v2_direct_rom` | Newest. Same as `v2_direct` with [joint limits from CAD clearance](snu_gom_description/docs/v2_direct_rom/CHANGES.md) |
-| `v2_direct` | Direct-mount torso with the belly mechanism; the current best walk was trained on it |
+| `v2_direct_paw` | **Current.** `v2_direct_rom` standing on the curved paws |
+| `v2_direct_rom` | Direct-mount torso, [joint limits from CAD clearance](snu_gom_description/docs/v2_direct_rom/CHANGES.md), flat foot box |
+| `v2_direct` | Direct-mount torso with the belly mechanism, flat foot box |
 | `v2` (default) | Earlier robot with arms |
 | `v1` | First supplied model, no arms |
 
 Joint effort and speed limits in the URDF files are placeholders. The motor model used for training is in
-[bam_actuator.py](snu_gom_walk/bam_actuator.py), and the motor and wiring notes are in [ELECTRONICS.md](docs/ELECTRONICS.md).
+[bam_actuator.py](snu_gom_walk/bam_actuator.py); motor and wiring notes are in [ELECTRONICS.md](docs/ELECTRONICS.md). On hardware,
+set the motor P gain to about 3200 and D to 0 to match the simulation.
+
+## Policies
+
+| Policy | What it does |
+| --- | --- |
+| [`paw-stride-v1`](policies/paw-stride-v1/README.md) | **Current walk.** Walks, stops and turns |
+| [`paw-crouch-v1`](policies/paw-walk-v1/README.md) | Crouch and stand; also balances the greeting motions |
+| [`paw-walk-v1`, `paw-walk-fast-v1`](policies/paw-walk-v1/README.md) | Earlier curved-paw walks (shorter, uneven steps) |
+| [`cadence-walk-v1`](policies/cadence-walk-v1/README.md) and older | Flat-foot and earlier robots, kept for comparison |
 
 ## Get started
 
@@ -54,7 +84,13 @@ git clone https://github.com/mjcha924/snu-gom.git
 cd snu-gom
 ```
 
-All meshes are included. Follow [HEADLESS_TRAINING.md](HEADLESS_TRAINING.md) to install Isaac Sim 5.1 and train.
+All meshes are included. Follow [HEADLESS_TRAINING.md](HEADLESS_TRAINING.md) to install Isaac Sim 5.1, then:
+
+```bash
+export SNU_GOM_MODEL=v2_direct_paw
+python scripts/play.py --checkpoint policies/paw-stride-v1/model.pt --seconds 13 --episodes 10 --headless
+python scripts/express.py --motion bow --crouch policies/paw-crouch-v1/model.pt --out reports/express/bow
+```
 
 ## Where things are
 
@@ -62,44 +98,43 @@ All meshes are included. Follow [HEADLESS_TRAINING.md](HEADLESS_TRAINING.md) to 
 | --- | --- |
 | [snu_gom_description/](snu_gom_description/) | Robot models: URDF, meshes, masses, joint tables |
 | [snu_gom_walk/](snu_gom_walk/) | Training environments: walking, crouching, getting up |
-| [scripts/](scripts/) | Train, play and check |
+| [expressions/](expressions/README.md), [controls/](controls/) | Scripted greeting motions; turn-rate correction |
+| [scripts/](scripts/) | Train, play, greet and check |
 | [policies/](policies/) | Saved policies, each with its own README |
+| [docs/RL.md](docs/RL.md) | The policy, how it progressed, papers and open source behind it |
 | [docs/experiments/](docs/experiments/README.md) | Reports, newest first |
 | [docs/](docs/) | Electronics, human-robot interaction, mechanical design, research notes |
 | [hardware/](hardware/), [firmware/](firmware/) | Parts list and electronics, firmware. The [parts list](hardware/bom/README.md) is based on older assumptions |
 | [docs/legacy/](docs/legacy/README.md), [robot/](robot/), [motion/](motion/), [simulation/](simulation/), [assets/](assets/) | Earlier designs, kept for history. Do not mix with the current robot |
 
-[WALKING_TRAINING_PLAN.md](WALKING_TRAINING_PLAN.md) is the November plan, kept as background.
+[WALKING_TRAINING_PLAN.md](WALKING_TRAINING_PLAN.md) is the November plan, kept as background. Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 
 <a id="한국어"></a>
 
-## 현재 상태 (2026-12-02)
+## 현재 상태 (2026-12-04)
 
 아래는 모두 **시뮬레이션 결과**이며, 실물 로봇에서 실행한 정책은 없습니다.
 
 | 기능 | 상태 |
 | --- | --- |
-| 걷기·정지 | 가능: 0.10 m/s, 좌우 흔들림 약 ±1.8°, 20초에 약 2 m (옆으로 조금 벗어남) |
-| 각도 지정 제자리 회전 | 가능: 30 / 45 / 90° 명령에 30.0 / 43.8 / 90.6° |
-| 약한 밀기 | 방향에 따라 0.3–0.6 m/s의 갑작스러운 속도 변화까지 버팀 |
-| 더 빠른 보행·긴 보폭 | 학습 중 |
-| 웅크리기 | 코드 준비 완료, 학습 대기 중 |
+| 걷기·정지 | 가능: 0.17 m/s, 고른 93 mm 보폭(왼발 46 / 오른발 43 mm), 좌우 흔들림 ±3.0°, 13초 직진 10/10 성공 |
+| 회전 | 가능: 각도 지정(45 / 90 / −90° 명령에 43.7 / 86.1 / −86.2°), [보정표](controls/turn_rate.py)로 속도 지정 회전 |
+| 밀기 | 걷는 중 걸음 타이밍에 따라 0.3–0.6 m/s, 서 있을 때 0.5–0.6 m/s까지 버팀 |
+| 웅크리기 | 가능: 최대 53 mm까지 낮춤(별도 정책). 걷기와 전환 64/64, 무작위 물리 62/64 |
+| 인사 동작 | 가능: 손 흔들기, 경례, 인사(절), 까꿍, 신나서 통통 튀기, 갸웃거리기 ([설명](expressions/README.md)) |
 | 넘어진 뒤 일어서기 | 아직 안 됨. 외피 모델이 나올 때까지 보류 |
 | 실물 로봇 | 시도하지 않음 |
 
-자세한 내용: [v2_direct 보행 보고서](docs/experiments/v2-direct-walking.md) · [현재 최고 정책](policies/cadence-walk-v1/README.md)
-
 ## 로봇
 
-현재 모델은 `v2_direct_rom`입니다. 관절 14개(다리당 5개, 목 2개, 어깨 2개), 발목 롤 없음. 고관절 pitch와 무릎에 XC330-M288-T 4개,
-나머지에 XL330-M288-T 10개를 5 V로 씁니다. 질량은 CAD 기반 추정값 1.245 kg이며 실측값이 아닙니다.
-`SNU_GOM_MODEL`로 `v2_direct_rom`, `v2_direct`, `v2`(기본값), `v1` 중에서 고릅니다.
-관절 한계 변경 이유는 [CHANGES.md](snu_gom_description/docs/v2_direct_rom/CHANGES.md)에 있습니다.
+현재 모델은 `v2_direct_paw`입니다. 키 약 44 cm, 관절 14개(다리당 5개, 목 2개, 어깨 2개), 발목 롤 없음, 곰 발바닥 곡면이 바닥에
+닿습니다. 고관절 pitch와 무릎에 XC330-M288-T 4개, 나머지에 XL330-M288-T 10개를 5 V로 씁니다. 질량은 CAD 기반 추정값 1.245 kg이며
+실측값이 아닙니다. 다리는 학습된 정책이, 팔과 머리는 스크립트가 움직입니다.
 
 ## 시작하기
 
 저장소를 clone한 뒤 [설치·학습 안내](HEADLESS_TRAINING.md)를 따르세요. 메시 파일은 모두 포함되어 있습니다.
-보고서는 [docs/experiments](docs/experiments/README.md), 정책은 [policies](policies/), 이전 설계는 [docs/legacy](docs/legacy/README.md)에 있습니다.
-기여 방법은 [CONTRIBUTING.md](CONTRIBUTING.md)를 참고하세요.
+보고서는 [docs/experiments](docs/experiments/README.md), 정책은 [policies](policies/), 강화학습 설명은 [docs/RL.md](docs/RL.md#한국어-요약),
+이전 설계는 [docs/legacy](docs/legacy/README.md)에 있습니다. 기여 방법은 [CONTRIBUTING.md](CONTRIBUTING.md)를 참고하세요.

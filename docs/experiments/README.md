@@ -4,7 +4,10 @@ Newest first. All results are **simulation only** unless a report says otherwise
 
 | Report | What it shows | Robot |
 | --- | --- | --- |
-| [v2_direct walking](v2-direct-walking.md) | Current best walk: level, turns by angle, resists small pushes | v2_direct, v2_direct_rom |
+| [Curved-paw walking](curved-paw-walking.md) | Current walk: even 93 mm strides on the curved paws, push timing, turn-rate correction | v2_direct_paw |
+| [Greeting motions](../../expressions/README.md) | Wave, salute, bow, peekaboo and more, balanced by the crouch policy | v2_direct_paw |
+| [Crouch](crouch-v1.md) | Crouches to a commanded height and stands back up | v2_direct_rom |
+| [v2_direct walking](v2-direct-walking.md) | Flat-foot walk: level, turns by angle, resists small pushes | v2_direct, v2_direct_rom |
 | [Hardware readiness](hardware-readiness-v2.md) | Motor models, randomization, carpet edge, failed get-up attempts | v2 |
 | [Dynamic walking](dynamic-walking-v2.md) | First alternating steps, turning, steering | v2 |
 | [BAM actuators](bam-actuators.md) | XL330 motor model adapter | v1 |

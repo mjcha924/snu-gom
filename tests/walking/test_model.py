@@ -17,6 +17,7 @@ EXPECTED = {
     "v2": dict(mass=1.43720222191, bodies=15, meshes=87, collisions=39, height=(0.16, 0.19)),
     "v2_direct": DIRECT,
     "v2_direct_rom": DIRECT,
+    "v2_direct_paw": {**DIRECT, "collisions": 38, "hulls": {"belly_fixed_collision_hull.stl"}},
 }[MODEL_VERSION]
 
 
