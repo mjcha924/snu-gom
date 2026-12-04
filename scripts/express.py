@@ -26,6 +26,7 @@ def main():
     ap.add_argument("--crouch", type=Path, required=True)
     ap.add_argument("--walk", type=Path, help="walking policy for before and after; leave out to stand the whole time")
     ap.add_argument("--speed", type=float, default=0.17)
+    ap.add_argument("--stand-seconds", type=float, default=2.0, help="walk policy stands this long after stopping before the handover")
     ap.add_argument("--walk-seconds", type=float, default=3.0)
     ap.add_argument("--blend", type=float, default=0.0, help="seconds to cross-fade joint targets at each policy switch (0 fell least)")
     ap.add_argument("--out", type=Path, required=True)
@@ -144,7 +145,7 @@ def main():
         cfg.evaluation, cfg.randomize_in_evaluation = True, args.randomize_eval
         cfg.scene_layout, cfg.carpet = "flat", None
         walk_s = args.walk_seconds if walk_saved else 0.0
-        start = walk_s + (2.0 if walk_saved else 0.0)  # stop walking, stand 2 s, then hand over
+        start = walk_s + (args.stand_seconds if walk_saved else 0.0)  # stop walking, stand, then hand over
         begin = start + (args.blend if walk_saved else 0.0) + SETTLE
         end = begin + duration(args.motion)
         back = end + SETTLE

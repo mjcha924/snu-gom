@@ -20,7 +20,8 @@ Gait numbers come from one demo route. Follow-up checks:
 - **Sideways pushes while walking depend on the moment in the step, not on the side.** At four push times (3.00, 3.14, 3.28, 3.42 s) the largest
   survived push was 0.3 / 0.4 / 0.6 / 0.4 m/s to the left and 0.6 / 0.5 / 0.3 / 0.4 m/s to the right (one trial per size).
 - **Continuous turning in place overshoots.** Commands of 5.7 / 11.5 / 17.2 / 22.9 deg/s left gave 9.8 / 20.8 / 31 / 41 deg/s; 5.7 / 11.5 / 17.2 / 22.9
-  right gave 6.6 / 18 / 31 / 42. Correct the command with a lookup table. Turning by a set angle is not affected.
+  right gave 6.6 / 18 / 31 / 42. `controls/turn_rate.py` inverts the measured map: wanted 0.17 / 0.3 / 0.5 rad/s gave 0.17 / 0.30 / 0.50 left and
+  0.17 / 0.30 / 0.50 right. The slowest steady left turn is 0.13 rad/s (7.6 deg/s); a command of 0.05 rad/s does not turn at all. Turning by a set angle is not affected.
 - **Switching to `paw-crouch-v1` and back** without a blend: 64/64 nominal, 62/64 randomized.
 
 Not tested: a separate sweep of heavier feet (training covered 43-110 g).
