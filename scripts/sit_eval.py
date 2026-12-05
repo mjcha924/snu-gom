@@ -75,6 +75,7 @@ def main():
             runner.load(str(args.checkpoint.resolve()))
             policy = runner.get_inference_policy()
         obs, _ = wrapped.reset()
+        start_joints = env.robot.data.joint_pos.clone()
         if args.debug:
             from skills.kinematics import Robot, pitch_y
             from isaaclab.utils.math import euler_xyz_from_quat
@@ -138,7 +139,8 @@ def main():
             np.savez_compressed(args.save_final, joint_names=np.array(env.robot.joint_names),
                                 height=(data.root_pos_w[:, 2] - env.scene.env_origins[:, 2]).cpu().numpy(),
                                 quat=data.root_quat_w.cpu().numpy(), joint_pos=data.joint_pos.cpu().numpy(),
-                                speed=torch.linalg.vector_norm(data.root_lin_vel_w, dim=-1).cpu().numpy())
+                                speed=torch.linalg.vector_norm(data.root_lin_vel_w, dim=-1).cpu().numpy(),
+                                start_joint_pos=start_joints.cpu().numpy(), standing=m["standing"].cpu().numpy())
         final_cmd_stand = bool(env.command[0] < 0.5)
         ended = m["standing"] if final_cmd_stand else m["sitting"]
         args.out.mkdir(parents=True, exist_ok=True)

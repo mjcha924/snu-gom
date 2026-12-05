@@ -4,6 +4,7 @@ Newest first. All results are **simulation only** unless a report says otherwise
 
 | Report | What it shows | Robot |
 | --- | --- | --- |
+| [Sitting down and standing up](sit-stand.md) | Sits down from standing in 0.8 s (128/128); stands from crouches but not yet from sitting or lying | v2_direct_paw |
 | [Protective fall](protective-fall.md) | A policy that falls safely: head kept off the floor in forward and side falls, softer landings | v2_direct_paw |
 | [Get-up feasibility](getup-statics.md) | Static torque and balance for rising from a squat: motors have a 3× margin; balance below 90 mm hip height is the limit | v2_direct_paw |
 | [Curved-paw walking](curved-paw-walking.md) | Current walk: even 93 mm strides on the curved paws, push timing, turn-rate correction | v2_direct_paw |
