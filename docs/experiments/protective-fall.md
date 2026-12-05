@@ -49,8 +49,7 @@ Each cell below is 32 robots with randomized physics. The pushes are fixed: 0.6 
 | 1.0 m/s backward | 32/32 | 0.6 / 21.0 | 32/32 | 0.8 / 11.6 | 20.8 → 4.0 |
 
 - **Forward and sideways:** pushed forward, the policy drops to its knees; pushed sideways, it lands on its side. Either way
-  it holds the head up. The head
-  stays off the floor in 94–100% of 0.6 m/s falls, against 0–28% for the stiff robot.
+  it holds the head up. The head stays off the floor in 94–100% of 0.6 m/s falls, against 0–28% for the stiff robot.
 - **Backward:** the head still reaches the floor because it is the rearmost part of a robot lying on its back. It arrives
   more gently: the worst case is about 12× weight instead of about 20×. The torso lands much more softly (1.3–4 × weight instead
   of about 20×).
