@@ -29,6 +29,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--task", choices=["stand", "walk", "getup", "crouch", "sitstand", "fall"], default="walk")
     parser.add_argument("--floor-starts", action="store_true", help="sitstand: also start lying on the back, belly and sides (staged)")
+    parser.add_argument("--fall-weights", type=json.loads, help='fall: reward weights as JSON, e.g. {"head_touch": 3, "motor_torque": 2}')
     parser.add_argument("--penalty-start", type=int, default=500, help="sitstand: iteration where action-rate/torque penalties start ramping in")
     parser.add_argument("--crouch-max-drop", type=float, default=0.06, help="crouch: deepest commanded body drop in metres")
     parser.add_argument("--getup-curriculum", action="store_true", help="getup: reverse curriculum from mid-fall tilts to lying")
@@ -343,6 +344,8 @@ def main():
             settings.update(crouch_max_drop=args.crouch_max_drop, episode_length_s=12.0)
         if args.task == "fall":
             settings.update(episode_length_s=3.0)
+            if args.fall_weights:
+                settings["fall_weights"] = args.fall_weights
         if args.task == "sitstand":
             settings.update(floor_starts=args.floor_starts, penalty_start=args.penalty_start, episode_length_s=12.0)
         if cfg.randomize:
@@ -428,6 +431,7 @@ def main():
             from skills.fall import GomFallEnv
 
             cfg.episode_length_s = 3.0
+            cfg.fall_weights = args.fall_weights
             env = GomFallEnv(cfg)
         elif args.task == "crouch":
             from snu_gom_walk.crouch import GomCrouchEnv

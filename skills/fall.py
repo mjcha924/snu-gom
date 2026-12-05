@@ -35,6 +35,13 @@ class GomFallEnv(GomSitStandEnv):
         super()._pre_physics_step(actions)
         self.command[:] = 0.0  # no sit/stand command in this task; the observation slot stays 0
 
+    def _get_dones(self):  # falling is the task: episodes always run their full 3 s
+        invalid = ~torch.isfinite(self.robot.data.root_state_w).all(dim=-1)
+        invalid |= ~torch.isfinite(self.robot.data.joint_pos).all(dim=-1)
+        timeout = self.episode_length_buf >= self.max_episode_length - 1
+        self.last_terminal = {"fallen": invalid.detach().clone(), "position": self.robot.data.root_pos_w.detach().clone()}
+        return invalid, timeout
+
     def contact_peaks(self):
         history = self.contacts.data.net_forces_w_history  # (envs, history, bodies, 3)
         head = torch.linalg.vector_norm(history[:, :, self.head_contact_ids], dim=-1).amax(dim=(1, 2))
@@ -50,11 +57,12 @@ class GomFallEnv(GomSitStandEnv):
         speed = data.joint_vel[:, self.act_ids].abs() / self.no_load
         t = self.episode_length_buf * self.step_dt
         moving = torch.linalg.vector_norm(data.root_lin_vel_w, dim=-1) + 0.1 * torch.linalg.vector_norm(data.root_ang_vel_w, dim=-1)
+        w = getattr(self.cfg, "fall_weights", None) or {}
         terms = {
-            "head_touch": -1.0 * (head > 1.0).float(),
-            "head_impact": -2.0 * (head / self.weight).square(),
+            "head_touch": -w.get("head_touch", 1.0) * (head > 1.0).float(),
+            "head_impact": -w.get("head_impact", 2.0) * (head / self.weight).square(),
             "torso_impact": -1.0 * ((base - 2.0 * self.weight) / self.weight).clamp_min(0).square(),
-            "motor_torque": -0.5 * ((load - 0.8) / 0.2).clamp_min(0).square().sum(dim=-1),
+            "motor_torque": -w.get("motor_torque", 0.5) * ((load - w.get("load_free", 0.8)) / 0.2).clamp_min(0).square().sum(dim=-1),
             "motor_speed": -0.5 * ((speed - 0.8) / 0.2).clamp_min(0).square().sum(dim=-1),
             "at_rest": 1.0 * torch.exp(-moving.square() / 0.01) * (t > 1.5).float(),
             "action_rate": -0.05 * (self.actions - self.previous_actions).square().sum(dim=-1),
