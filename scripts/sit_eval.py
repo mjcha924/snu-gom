@@ -29,6 +29,8 @@ def main():
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--debug", action="store_true")
+    ap.add_argument("--task", choices=["sitstand", "fall"], default="sitstand")
+    ap.add_argument("--push", type=float, nargs=2, metavar=("SPEED", "DEG"), help="fall: push speed m/s and direction (0 = forward, 90 = left)")
     AppLauncher.add_app_launcher_args(ap)
     args = ap.parse_args()
     args.headless = True
@@ -58,7 +60,13 @@ def main():
         cfg.sit_start, cfg.sit_schedule = args.start, json.loads(args.schedule)
         cfg.scene.num_envs, cfg.sim.device, cfg.episode_length_s, cfg.seed = args.envs, args.device, args.seconds + 1, args.seed
         configure_asset_cache(cfg, MODEL)
-        env = GomSitStandEnv(cfg)
+        if args.task == "fall":
+            from skills.fall import GomFallEnv
+
+            cfg.fall_push = args.push or [0.8, 0.0]
+            env = GomFallEnv(cfg)
+        else:
+            env = GomSitStandEnv(cfg)
         wrapped = RslRlVecEnvWrapper(env, clip_actions=1.0)
         policy = None
         if args.checkpoint:
@@ -143,6 +151,16 @@ def main():
             "height_end_mm_env0": round(float(m["height"][0]) * 1000),
             "sit_height_mm": round(env.low_height * 1000), "stance_height_mm": round(env.stance_height * 1000),
         }
+        if args.task == "fall":
+            result = {
+                "task": "fall", "push_m_s_deg": cfg.fall_push, "policy": result["policy"], "randomized": args.randomize_eval,
+                "envs": n, "head_touched": int((env.peak_head > 1.0).sum()),
+                "peak_head_force_x_weight_median": round(float((env.peak_head / env.weight).median()), 2),
+                "peak_head_force_x_weight_max": round(float((env.peak_head / env.weight).max()), 2),
+                "peak_torso_force_x_weight_median": round(float((env.peak_base / env.weight).median()), 2),
+                "peak_motor_load_median": round(float(peak_load.median()), 2),
+                "upright_at_end": int((m["upright"] > 0.9).sum()),
+            }
         print("SIT_EVAL " + json.dumps(result), flush=True)
         (args.out / f"result_{tag}.json").write_text(json.dumps(result, indent=1))
     finally:
