@@ -343,11 +343,12 @@ def main():
         if args.task == "crouch":
             settings.update(crouch_max_drop=args.crouch_max_drop, episode_length_s=12.0)
         if args.task == "fall":
-            settings.update(episode_length_s=3.0)
+            settings.update(episode_length_s=3.0, skill_actions="full_pitch")
             if args.fall_weights:
                 settings["fall_weights"] = args.fall_weights
         if args.task == "sitstand":
-            settings.update(floor_starts=args.floor_starts, penalty_start=args.penalty_start, episode_length_s=12.0)
+            settings.update(floor_starts=args.floor_starts, penalty_start=args.penalty_start, episode_length_s=12.0,
+                            skill_actions="full_pitch")
         if cfg.randomize:
             settings["randomize"] = True
             settings["randomize_disturbances"] = cfg.randomize_disturbances
@@ -425,6 +426,7 @@ def main():
 
             cfg.floor_starts = args.floor_starts
             cfg.penalty_start = args.penalty_start
+            cfg.skill_actions = "full_pitch"
             cfg.episode_length_s = 12.0
             env = GomSitStandEnv(cfg)
         elif args.task == "fall":
@@ -432,6 +434,7 @@ def main():
 
             cfg.episode_length_s = 3.0
             cfg.fall_weights = args.fall_weights
+            cfg.skill_actions = "full_pitch"
             env = GomFallEnv(cfg)
         elif args.task == "crouch":
             from snu_gom_walk.crouch import GomCrouchEnv

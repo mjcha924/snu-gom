@@ -1,0 +1,1349 @@
+{
+"model": "v2_direct_paw",
+"poses": [
+{
+"q": {
+"left_hip_pitch_joint": 1.74533,
+"left_knee_pitch_joint": 2.00713,
+"left_ankle_pitch_joint": -0.43634,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.74533,
+"right_knee_pitch_joint": -2.00713,
+"right_ankle_pitch_joint": -0.43634,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.17453,
+"base_height": 0.1008,
+"hip_height": 0.08417
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.65806,
+"left_knee_pitch_joint": 2.00713,
+"left_ankle_pitch_joint": -0.52361,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.65806,
+"right_knee_pitch_joint": -2.00713,
+"right_ankle_pitch_joint": -0.52361,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.17453,
+"base_height": 0.1038,
+"hip_height": 0.08717
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.74533,
+"left_knee_pitch_joint": 1.91986,
+"left_ankle_pitch_joint": -0.43634,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.74533,
+"right_knee_pitch_joint": -1.91986,
+"right_ankle_pitch_joint": -0.43634,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.2618,
+"base_height": 0.10608,
+"hip_height": 0.08963
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.74533,
+"left_knee_pitch_joint": 2.00713,
+"left_ankle_pitch_joint": -0.61088,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.74533,
+"right_knee_pitch_joint": -2.00713,
+"right_ankle_pitch_joint": -0.61088,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.34907,
+"base_height": 0.10585,
+"hip_height": 0.08971
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.39626,
+"left_knee_pitch_joint": 2.00713,
+"left_ankle_pitch_joint": -0.61087,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.39626,
+"right_knee_pitch_joint": -2.00713,
+"right_ankle_pitch_joint": -0.61087,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.0,
+"base_height": 0.10633,
+"hip_height": 0.08971
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.5708,
+"left_knee_pitch_joint": 2.00713,
+"left_ankle_pitch_joint": -0.61088,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.5708,
+"right_knee_pitch_joint": -2.00713,
+"right_ankle_pitch_joint": -0.61088,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.17453,
+"base_height": 0.10634,
+"hip_height": 0.08971
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.74533,
+"left_knee_pitch_joint": 2.00713,
+"left_ankle_pitch_joint": -0.52361,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.74533,
+"right_knee_pitch_joint": -2.00713,
+"right_ankle_pitch_joint": -0.52361,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.2618,
+"base_height": 0.10362,
+"hip_height": 0.08717
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.74533,
+"left_knee_pitch_joint": 2.00713,
+"left_ankle_pitch_joint": -0.43634,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.74533,
+"right_knee_pitch_joint": -2.00713,
+"right_ankle_pitch_joint": -0.43634,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.17453,
+"base_height": 0.1008,
+"hip_height": 0.08417
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.65806,
+"left_knee_pitch_joint": 2.00713,
+"left_ankle_pitch_joint": -0.61088,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.65806,
+"right_knee_pitch_joint": -2.00713,
+"right_ankle_pitch_joint": -0.61088,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.2618,
+"base_height": 0.10616,
+"hip_height": 0.08971
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.65806,
+"left_knee_pitch_joint": 1.91986,
+"left_ankle_pitch_joint": -0.43634,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.65806,
+"right_knee_pitch_joint": -1.91986,
+"right_ankle_pitch_joint": -0.43634,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.17453,
+"base_height": 0.10626,
+"hip_height": 0.08963
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.74533,
+"left_knee_pitch_joint": 2.00713,
+"left_ankle_pitch_joint": -0.61088,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.74533,
+"right_knee_pitch_joint": -2.00713,
+"right_ankle_pitch_joint": -0.61088,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.34907,
+"base_height": 0.10585,
+"hip_height": 0.08971
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.74533,
+"left_knee_pitch_joint": 1.91986,
+"left_ankle_pitch_joint": -0.43634,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.74533,
+"right_knee_pitch_joint": -1.91986,
+"right_ankle_pitch_joint": -0.43634,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.2618,
+"base_height": 0.10608,
+"hip_height": 0.08963
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.48353,
+"left_knee_pitch_joint": 1.91986,
+"left_ankle_pitch_joint": -0.52361,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.48353,
+"right_knee_pitch_joint": -1.91986,
+"right_ankle_pitch_joint": -0.52361,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.08727,
+"base_height": 0.10928,
+"hip_height": 0.09258
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.74533,
+"left_knee_pitch_joint": 1.91986,
+"left_ankle_pitch_joint": -0.61088,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.74533,
+"right_knee_pitch_joint": -1.91986,
+"right_ankle_pitch_joint": -0.61088,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.43633,
+"base_height": 0.11074,
+"hip_height": 0.09504
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.65806,
+"left_knee_pitch_joint": 1.65806,
+"left_ankle_pitch_joint": -0.26181,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.65806,
+"right_knee_pitch_joint": -1.65806,
+"right_ankle_pitch_joint": -0.26181,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.2618,
+"base_height": 0.11515,
+"hip_height": 0.0987
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.39626,
+"left_knee_pitch_joint": 1.91986,
+"left_ankle_pitch_joint": -0.61087,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.39626,
+"right_knee_pitch_joint": -1.91986,
+"right_ankle_pitch_joint": -0.61087,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.08727,
+"base_height": 0.11173,
+"hip_height": 0.09504
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.74533,
+"left_knee_pitch_joint": 1.65806,
+"left_ankle_pitch_joint": -0.26181,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.74533,
+"right_knee_pitch_joint": -1.65806,
+"right_ankle_pitch_joint": -0.26181,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.34907,
+"base_height": 0.11484,
+"hip_height": 0.0987
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.48353,
+"left_knee_pitch_joint": 1.91986,
+"left_ankle_pitch_joint": -0.69815,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.48353,
+"right_knee_pitch_joint": -1.91986,
+"right_ankle_pitch_joint": -0.69815,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.2618,
+"base_height": 0.11342,
+"hip_height": 0.09697
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.74533,
+"left_knee_pitch_joint": 1.91986,
+"left_ankle_pitch_joint": -0.52361,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.74533,
+"right_knee_pitch_joint": -1.91986,
+"right_ankle_pitch_joint": -0.52361,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.34907,
+"base_height": 0.10872,
+"hip_height": 0.09258
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.48353,
+"left_knee_pitch_joint": 1.91986,
+"left_ankle_pitch_joint": -0.69815,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.48353,
+"right_knee_pitch_joint": -1.91986,
+"right_ankle_pitch_joint": -0.69815,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.2618,
+"base_height": 0.11342,
+"hip_height": 0.09697
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.22173,
+"left_knee_pitch_joint": 1.91986,
+"left_ankle_pitch_joint": -0.69814,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.22173,
+"right_knee_pitch_joint": -1.91986,
+"right_ankle_pitch_joint": -0.69814,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.0,
+"base_height": 0.1136,
+"hip_height": 0.09697
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.65806,
+"left_knee_pitch_joint": 2.00713,
+"left_ankle_pitch_joint": -0.69815,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.65806,
+"right_knee_pitch_joint": -2.00713,
+"right_ankle_pitch_joint": -0.69815,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.34907,
+"base_height": 0.10791,
+"hip_height": 0.09177
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.65806,
+"left_knee_pitch_joint": 1.91986,
+"left_ankle_pitch_joint": -0.61088,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.65806,
+"right_knee_pitch_joint": -1.91986,
+"right_ankle_pitch_joint": -0.61088,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.34907,
+"base_height": 0.11118,
+"hip_height": 0.09504
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.5708,
+"left_knee_pitch_joint": 1.8326,
+"left_ankle_pitch_joint": -0.43634,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.5708,
+"right_knee_pitch_joint": -1.8326,
+"right_ankle_pitch_joint": -0.43634,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.17453,
+"base_height": 0.11168,
+"hip_height": 0.09504
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.48353,
+"left_knee_pitch_joint": 1.8326,
+"left_ankle_pitch_joint": -0.69815,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.48353,
+"right_knee_pitch_joint": -1.8326,
+"right_ankle_pitch_joint": -0.69815,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.34907,
+"base_height": 0.11815,
+"hip_height": 0.10201
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.74533,
+"left_knee_pitch_joint": 1.5708,
+"left_ankle_pitch_joint": -0.26181,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.74533,
+"right_knee_pitch_joint": -1.5708,
+"right_ankle_pitch_joint": -0.26181,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.43633,
+"base_height": 0.11974,
+"hip_height": 0.10403
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.39626,
+"left_knee_pitch_joint": 1.74533,
+"left_ankle_pitch_joint": -0.69815,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.39626,
+"right_knee_pitch_joint": -1.74533,
+"right_ankle_pitch_joint": -0.69815,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.34907,
+"base_height": 0.12298,
+"hip_height": 0.10684
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.48353,
+"left_knee_pitch_joint": 1.5708,
+"left_ankle_pitch_joint": -0.34908,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.48353,
+"right_knee_pitch_joint": -1.5708,
+"right_ankle_pitch_joint": -0.34908,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.2618,
+"base_height": 0.12405,
+"hip_height": 0.1076
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.39626,
+"left_knee_pitch_joint": 1.5708,
+"left_ankle_pitch_joint": -0.34907,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.39626,
+"right_knee_pitch_joint": -1.5708,
+"right_ankle_pitch_joint": -0.34907,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.17453,
+"base_height": 0.12423,
+"hip_height": 0.1076
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.39626,
+"left_knee_pitch_joint": 1.74533,
+"left_ankle_pitch_joint": -0.69815,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.39626,
+"right_knee_pitch_joint": -1.74533,
+"right_ankle_pitch_joint": -0.69815,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.34907,
+"base_height": 0.12298,
+"hip_height": 0.10684
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.48353,
+"left_knee_pitch_joint": 1.8326,
+"left_ankle_pitch_joint": -0.61088,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.48353,
+"right_knee_pitch_joint": -1.8326,
+"right_ankle_pitch_joint": -0.61088,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.2618,
+"base_height": 0.11669,
+"hip_height": 0.10024
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.0472,
+"left_knee_pitch_joint": 1.74533,
+"left_ankle_pitch_joint": -0.69814,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.0472,
+"right_knee_pitch_joint": -1.74533,
+"right_ankle_pitch_joint": -0.69814,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.0,
+"base_height": 0.12346,
+"hip_height": 0.10684
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.65806,
+"left_knee_pitch_joint": 1.5708,
+"left_ankle_pitch_joint": -0.26181,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.65806,
+"right_knee_pitch_joint": -1.5708,
+"right_ankle_pitch_joint": -0.26181,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.34907,
+"base_height": 0.12016,
+"hip_height": 0.10402
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.5708,
+"left_knee_pitch_joint": 1.65806,
+"left_ankle_pitch_joint": -0.43635,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.5708,
+"right_knee_pitch_joint": -1.65806,
+"right_ankle_pitch_joint": -0.43635,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.34907,
+"base_height": 0.12171,
+"hip_height": 0.10557
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.22173,
+"left_knee_pitch_joint": 1.8326,
+"left_ankle_pitch_joint": -0.61087,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.22173,
+"right_knee_pitch_joint": -1.8326,
+"right_ankle_pitch_joint": -0.61087,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.0,
+"base_height": 0.11686,
+"hip_height": 0.10024
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.309,
+"left_knee_pitch_joint": 1.65806,
+"left_ankle_pitch_joint": -0.43634,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.309,
+"right_knee_pitch_joint": -1.65806,
+"right_ankle_pitch_joint": -0.43634,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.08727,
+"base_height": 0.12226,
+"hip_height": 0.10557
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.48353,
+"left_knee_pitch_joint": 1.5708,
+"left_ankle_pitch_joint": -0.43635,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.48353,
+"right_knee_pitch_joint": -1.5708,
+"right_ankle_pitch_joint": -0.43635,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.34907,
+"base_height": 0.12674,
+"hip_height": 0.11061
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.22173,
+"left_knee_pitch_joint": 1.48353,
+"left_ankle_pitch_joint": -0.61088,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.22173,
+"right_knee_pitch_joint": -1.48353,
+"right_ankle_pitch_joint": -0.61088,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.34907,
+"base_height": 0.13515,
+"hip_height": 0.11901
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.74533,
+"left_knee_pitch_joint": 1.39626,
+"left_ankle_pitch_joint": -0.26182,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.74533,
+"right_knee_pitch_joint": -1.39626,
+"right_ankle_pitch_joint": -0.26182,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.61087,
+"base_height": 0.12875,
+"hip_height": 0.11427
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.65806,
+"left_knee_pitch_joint": 0.7854,
+"left_ankle_pitch_joint": 0.26178,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.65806,
+"right_knee_pitch_joint": -0.7854,
+"right_ankle_pitch_joint": 0.26178,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.61087,
+"base_height": 0.13334,
+"hip_height": 0.11885
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.74533,
+"left_knee_pitch_joint": 1.39626,
+"left_ankle_pitch_joint": -0.26182,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.74533,
+"right_knee_pitch_joint": -1.39626,
+"right_ankle_pitch_joint": -0.26182,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.61087,
+"base_height": 0.12875,
+"hip_height": 0.11427
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.65806,
+"left_knee_pitch_joint": 1.13446,
+"left_ankle_pitch_joint": -2e-05,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.65806,
+"right_knee_pitch_joint": -1.13446,
+"right_ankle_pitch_joint": -2e-05,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.5236,
+"base_height": 0.13143,
+"hip_height": 0.11628
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.65806,
+"left_knee_pitch_joint": 1.22173,
+"left_ankle_pitch_joint": -2e-05,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.65806,
+"right_knee_pitch_joint": -1.22173,
+"right_ankle_pitch_joint": -2e-05,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.43633,
+"base_height": 0.12695,
+"hip_height": 0.11124
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.65806,
+"left_knee_pitch_joint": 0.17453,
+"left_ankle_pitch_joint": 0.6981,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.65806,
+"right_knee_pitch_joint": -0.17453,
+"right_ankle_pitch_joint": 0.6981,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.7854,
+"base_height": 0.12788,
+"hip_height": 0.11506
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.65806,
+"left_knee_pitch_joint": 0.08727,
+"left_ankle_pitch_joint": 0.69809,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.65806,
+"right_knee_pitch_joint": -0.08727,
+"right_ankle_pitch_joint": 0.69809,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.87266,
+"base_height": 0.1309,
+"hip_height": 0.11906
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.65806,
+"left_knee_pitch_joint": 1.13446,
+"left_ankle_pitch_joint": 0.08725,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.65806,
+"right_knee_pitch_joint": -1.13446,
+"right_ankle_pitch_joint": 0.08725,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.43633,
+"base_height": 0.12667,
+"hip_height": 0.11097
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.74533,
+"left_knee_pitch_joint": 0.17453,
+"left_ankle_pitch_joint": 0.69809,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.74533,
+"right_knee_pitch_joint": -0.17453,
+"right_ankle_pitch_joint": 0.69809,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.87266,
+"base_height": 0.12692,
+"hip_height": 0.11508
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.65806,
+"left_knee_pitch_joint": 1.39626,
+"left_ankle_pitch_joint": -0.34909,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.65806,
+"right_knee_pitch_joint": -1.39626,
+"right_ankle_pitch_joint": -0.34909,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.61087,
+"base_height": 0.13196,
+"hip_height": 0.11748
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.48353,
+"left_knee_pitch_joint": 0.95993,
+"left_ankle_pitch_joint": -0.08729,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.48353,
+"right_knee_pitch_joint": -0.95993,
+"right_ankle_pitch_joint": -0.08729,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.61087,
+"base_height": 0.14425,
+"hip_height": 0.12977
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.48353,
+"left_knee_pitch_joint": 0.95993,
+"left_ankle_pitch_joint": -2e-05,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.48353,
+"right_knee_pitch_joint": -0.95993,
+"right_ankle_pitch_joint": -2e-05,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.5236,
+"base_height": 0.14081,
+"hip_height": 0.12566
+},
+{
+"q": {
+"left_hip_pitch_joint": 0.69813,
+"left_knee_pitch_joint": 1.309,
+"left_ankle_pitch_joint": -0.69814,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 0.69813,
+"right_knee_pitch_joint": -1.309,
+"right_ankle_pitch_joint": -0.69814,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.08727,
+"base_height": 0.14341,
+"hip_height": 0.12671
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.5708,
+"left_knee_pitch_joint": 0.69813,
+"left_ankle_pitch_joint": 0.17451,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.5708,
+"right_knee_pitch_joint": -0.69813,
+"right_ankle_pitch_joint": 0.17451,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.69813,
+"base_height": 0.14266,
+"hip_height": 0.12895
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.0472,
+"left_knee_pitch_joint": 1.39626,
+"left_ankle_pitch_joint": -0.43634,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.0472,
+"right_knee_pitch_joint": -1.39626,
+"right_ankle_pitch_joint": -0.43634,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.08727,
+"base_height": 0.13672,
+"hip_height": 0.12003
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.309,
+"left_knee_pitch_joint": 1.13446,
+"left_ankle_pitch_joint": -0.26181,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.309,
+"right_knee_pitch_joint": -1.13446,
+"right_ankle_pitch_joint": -0.26181,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.43633,
+"base_height": 0.14364,
+"hip_height": 0.12794
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.65806,
+"left_knee_pitch_joint": 0.7854,
+"left_ankle_pitch_joint": 0.08723,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.65806,
+"right_knee_pitch_joint": -0.7854,
+"right_ankle_pitch_joint": 0.08723,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.7854,
+"base_height": 0.14255,
+"hip_height": 0.12972
+},
+{
+"q": {
+"left_hip_pitch_joint": 0.87266,
+"left_knee_pitch_joint": 1.309,
+"left_ankle_pitch_joint": -0.52361,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 0.87266,
+"right_knee_pitch_joint": -1.309,
+"right_ankle_pitch_joint": -0.52361,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.08727,
+"base_height": 0.14258,
+"hip_height": 0.12589
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.309,
+"left_knee_pitch_joint": 1.0472,
+"left_ankle_pitch_joint": -0.17455,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.309,
+"right_knee_pitch_joint": -1.0472,
+"right_ankle_pitch_joint": -0.17455,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.43633,
+"base_height": 0.14477,
+"hip_height": 0.12907
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.5708,
+"left_knee_pitch_joint": 0.95993,
+"left_ankle_pitch_joint": -2e-05,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.5708,
+"right_knee_pitch_joint": -0.95993,
+"right_ankle_pitch_joint": -2e-05,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.61087,
+"base_height": 0.14016,
+"hip_height": 0.12567
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.74533,
+"left_knee_pitch_joint": 0.69813,
+"left_ankle_pitch_joint": 0.1745,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.74533,
+"right_knee_pitch_joint": -0.69813,
+"right_ankle_pitch_joint": 0.1745,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.87266,
+"base_height": 0.14083,
+"hip_height": 0.12899
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.48353,
+"left_knee_pitch_joint": 0.17453,
+"left_ankle_pitch_joint": 0.52357,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.48353,
+"right_knee_pitch_joint": -0.17453,
+"right_ankle_pitch_joint": 0.52357,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.7854,
+"base_height": 0.14183,
+"hip_height": 0.12901
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.0472,
+"left_knee_pitch_joint": 0.17453,
+"left_ankle_pitch_joint": 0.34905,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.0472,
+"right_knee_pitch_joint": -0.17453,
+"right_ankle_pitch_joint": 0.34905,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.5236,
+"base_height": 0.15494,
+"hip_height": 0.13979
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.39626,
+"left_knee_pitch_joint": 0.34907,
+"left_ankle_pitch_joint": 0.34904,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.39626,
+"right_knee_pitch_joint": -0.34907,
+"right_ankle_pitch_joint": 0.34904,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.69813,
+"base_height": 0.14738,
+"hip_height": 0.13367
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.13446,
+"left_knee_pitch_joint": 0.61087,
+"left_ankle_pitch_joint": 0.08725,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.13446,
+"right_knee_pitch_joint": -0.61087,
+"right_ankle_pitch_joint": 0.08725,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.43633,
+"base_height": 0.15299,
+"hip_height": 0.13728
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.74533,
+"left_knee_pitch_joint": 0.08727,
+"left_ankle_pitch_joint": 0.52354,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.74533,
+"right_knee_pitch_joint": -0.08727,
+"right_ankle_pitch_joint": 0.52354,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 1.13446,
+"base_height": 0.14076,
+"hip_height": 0.13236
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.5708,
+"left_knee_pitch_joint": 0.61087,
+"left_ankle_pitch_joint": 0.1745,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.5708,
+"right_knee_pitch_joint": -0.61087,
+"right_ankle_pitch_joint": 0.1745,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.7854,
+"base_height": 0.14578,
+"hip_height": 0.13295
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.39626,
+"left_knee_pitch_joint": 0.43633,
+"left_ankle_pitch_joint": 0.1745,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 1.39626,
+"right_knee_pitch_joint": -0.43633,
+"right_ankle_pitch_joint": 0.1745,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.7854,
+"base_height": 0.15268,
+"hip_height": 0.13986
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.65806,
+"left_knee_pitch_joint": 0.61087,
+"left_ankle_pitch_joint": 0.1745,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.65806,
+"right_knee_pitch_joint": -0.61087,
+"right_ankle_pitch_joint": 0.1745,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.87266,
+"base_height": 0.14482,
+"hip_height": 0.13297
+},
+{
+"q": {
+"left_hip_pitch_joint": 0.95993,
+"left_knee_pitch_joint": 0.87266,
+"left_ankle_pitch_joint": -0.17454,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 0.95993,
+"right_knee_pitch_joint": -0.87266,
+"right_ankle_pitch_joint": -0.17454,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.2618,
+"base_height": 0.15317,
+"hip_height": 0.13672
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.5708,
+"left_knee_pitch_joint": 0.7854,
+"left_ankle_pitch_joint": -3e-05,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.5708,
+"right_knee_pitch_joint": -0.7854,
+"right_ankle_pitch_joint": -3e-05,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.7854,
+"base_height": 0.1468,
+"hip_height": 0.13398
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.22173,
+"left_knee_pitch_joint": 0.34907,
+"left_ankle_pitch_joint": 0.26178,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.22173,
+"right_knee_pitch_joint": -0.34907,
+"right_ankle_pitch_joint": 0.26178,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.61087,
+"base_height": 0.15309,
+"hip_height": 0.13861
+},
+{
+"q": {
+"left_hip_pitch_joint": 0.87266,
+"left_knee_pitch_joint": 1.13446,
+"left_ankle_pitch_joint": -0.34907,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 0.87266,
+"right_knee_pitch_joint": -1.13446,
+"right_ankle_pitch_joint": -0.34907,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.08727,
+"base_height": 0.14706,
+"hip_height": 0.13037
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.39626,
+"left_knee_pitch_joint": 0.7854,
+"left_ankle_pitch_joint": -2e-05,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.39626,
+"right_knee_pitch_joint": -0.7854,
+"right_ankle_pitch_joint": -2e-05,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.61087,
+"base_height": 0.14843,
+"hip_height": 0.13395
+},
+{
+"q": {
+"left_hip_pitch_joint": 0.95993,
+"left_knee_pitch_joint": 0.69813,
+"left_ankle_pitch_joint": -0.08728,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 0.95993,
+"right_knee_pitch_joint": -0.69813,
+"right_ankle_pitch_joint": -0.08728,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.34907,
+"base_height": 0.1568,
+"hip_height": 0.14066
+},
+{
+"q": {
+"left_hip_pitch_joint": 0.7854,
+"left_knee_pitch_joint": 0.5236,
+"left_ankle_pitch_joint": -1e-05,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 0.7854,
+"right_knee_pitch_joint": -0.5236,
+"right_ankle_pitch_joint": -1e-05,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.2618,
+"base_height": 0.16018,
+"hip_height": 0.14373
+},
+{
+"q": {
+"left_hip_pitch_joint": 0.7854,
+"left_knee_pitch_joint": 0.43633,
+"left_ankle_pitch_joint": 0.08726,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 0.7854,
+"right_knee_pitch_joint": -0.43633,
+"right_ankle_pitch_joint": 0.08726,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.2618,
+"base_height": 0.15986,
+"hip_height": 0.14341
+},
+{
+"q": {
+"left_hip_pitch_joint": 0.7854,
+"left_knee_pitch_joint": 0.34907,
+"left_ankle_pitch_joint": 0.17452,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 0.7854,
+"right_knee_pitch_joint": -0.34907,
+"right_ankle_pitch_joint": 0.17452,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.2618,
+"base_height": 0.15911,
+"hip_height": 0.14266
+},
+{
+"q": {
+"left_hip_pitch_joint": 0.87266,
+"left_knee_pitch_joint": 0.7854,
+"left_ankle_pitch_joint": -0.17454,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 0.87266,
+"right_knee_pitch_joint": -0.7854,
+"right_ankle_pitch_joint": -0.17454,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.2618,
+"base_height": 0.15647,
+"hip_height": 0.14002
+},
+{
+"q": {
+"left_hip_pitch_joint": 0.7854,
+"left_knee_pitch_joint": 0.0,
+"left_ankle_pitch_joint": 0.43632,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 0.7854,
+"right_knee_pitch_joint": -0.0,
+"right_ankle_pitch_joint": 0.43632,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.34907,
+"base_height": 0.15624,
+"hip_height": 0.1401
+},
+{
+"q": {
+"left_hip_pitch_joint": 0.95993,
+"left_knee_pitch_joint": 0.5236,
+"left_ankle_pitch_joint": 0.08725,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 0.95993,
+"right_knee_pitch_joint": -0.5236,
+"right_ankle_pitch_joint": 0.08725,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.34907,
+"base_height": 0.15668,
+"hip_height": 0.14055
+},
+{
+"q": {
+"left_hip_pitch_joint": 0.7854,
+"left_knee_pitch_joint": 0.87266,
+"left_ankle_pitch_joint": -0.34908,
+"left_shoulder_joint": 0.0,
+"right_hip_pitch_joint": 0.7854,
+"right_knee_pitch_joint": -0.87266,
+"right_ankle_pitch_joint": -0.34908,
+"right_shoulder_joint": -0.0,
+"neck_pitch_joint": 0.0
+},
+"lean": 0.2618,
+"base_height": 0.15669,
+"hip_height": 0.14024
+},
+{
+"q": {
+"left_hip_pitch_joint": 0.61087,
+"left_knee_pitch_joint": 0.69813,
+"left_ankle_pitch_joint": -0.17454,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 0.61087,
+"right_knee_pitch_joint": -0.69813,
+"right_ankle_pitch_joint": -0.17454,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.08727,
+"base_height": 0.15962,
+"hip_height": 0.14292
+},
+{
+"q": {
+"left_hip_pitch_joint": 0.69813,
+"left_knee_pitch_joint": 0.7854,
+"left_ankle_pitch_joint": -0.17454,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 0.69813,
+"right_knee_pitch_joint": -0.7854,
+"right_ankle_pitch_joint": -0.17454,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.08727,
+"base_height": 0.15671,
+"hip_height": 0.14002
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.0472,
+"left_knee_pitch_joint": 0.69813,
+"left_ankle_pitch_joint": -0.08728,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.0472,
+"right_knee_pitch_joint": -0.69813,
+"right_ankle_pitch_joint": -0.08728,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.43633,
+"base_height": 0.15636,
+"hip_height": 0.14066
+},
+{
+"q": {
+"left_hip_pitch_joint": 1.0472,
+"left_knee_pitch_joint": 0.0,
+"left_ankle_pitch_joint": 0.34904,
+"left_shoulder_joint": 1.0472,
+"right_hip_pitch_joint": 1.0472,
+"right_knee_pitch_joint": -0.0,
+"right_ankle_pitch_joint": 0.34904,
+"right_shoulder_joint": -1.0472,
+"neck_pitch_joint": 0.43633
+},
+"lean": 0.69813,
+"base_height": 0.15801,
+"hip_height": 0.1443
+}
+]
+}

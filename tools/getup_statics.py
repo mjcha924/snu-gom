@@ -52,6 +52,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--json", type=Path)
     parser.add_argument("--step", type=float, default=5.0, help="grid step, degrees")
+    parser.add_argument("--starts", type=Path, help="also write balanced crouch poses (training starts for skills/sitstand.py)")
     args = parser.parse_args()
 
     robot = Robot(URDF)
@@ -132,7 +133,7 @@ def main():
                 torques[name] = float(abs(axis @ moment))
         load = {n: t / STALL[motor[n]] for n, t in torques.items()}
         hip_point = robot.joint_frame(frames, "left_hip_pitch_joint")[0]
-        return dict(lean=math.degrees(lean), hip=math.degrees(hip), knee=math.degrees(knee),
+        return dict(q=q, lean=math.degrees(lean), hip=math.degrees(hip), knee=math.degrees(knee),
                     ankle=math.degrees(ankle), hip_height=float(hip_point[2] - floor),
                     base_height=float(frames["base_link"][2, 3] - floor), torque=torques, load=load,
                     worst=max(load, key=load.get), worst_load=max(load.values()))
@@ -148,6 +149,7 @@ def main():
         ("arms forward, knee limit +20°", math.radians(60), math.radians(25), wide(knee=20)),
         ("arms forward, all three wider", math.radians(60), math.radians(25), wide(ankle=15, hip_pitch=20, knee=20)),
     )
+    all_rows = []
     for label, arms, neck, wider in cases:
         rows = []
         for lean in np.arange(0.0, math.radians(85) + 1e-9, step):
@@ -164,6 +166,8 @@ def main():
             if band not in bands or r["worst_load"] < bands[band]["worst_load"]:
                 bands[band] = r
         results[label] = dict(poses=len(rows), standing=standing, bands=[bands[b] for b in sorted(bands)])
+        if wider is None:
+            all_rows.extend(rows)
 
     print(f"model {os.environ['SNU_GOM_MODEL']}, mass {robot.total:.3f} kg, stall N·m: "
           + ", ".join(f"{k} {v:.2f}" for k, v in STALL.items()))
@@ -180,7 +184,28 @@ def main():
                   f" {l['left_hip_pitch_joint'] * 100:7.0f} {l['left_knee_pitch_joint'] * 100:7.0f}"
                   f" {l['left_ankle_pitch_joint'] * 100:6.0f} {l['left_hip_roll_joint'] * 100:7.0f}"
                   f"           | {r['worst_load'] * 100:3.0f}%")
+    if args.starts:
+        # up to 12 poses in each 10 mm band of hip height (below standing), so all depths are sampled evenly
+        rng = np.random.default_rng(0)
+        bands = {}
+        for r in all_rows:
+            if r["worst_load"] < 0.8 and r["base_height"] < 0.95 * max(x["base_height"] for x in all_rows):
+                bands.setdefault(int(r["hip_height"] * 100), []).append(r)
+        keep = []
+        for band in sorted(bands):
+            rows = bands[band]
+            for i in rng.permutation(len(rows))[:12]:
+                r = rows[i]
+                keep.append(dict(q={k: round(float(v), 5) for k, v in r["q"].items()}, lean=round(math.radians(r["lean"]), 5),
+                                 base_height=round(r["base_height"], 5), hip_height=round(r["hip_height"], 5)))
+        args.starts.write_text(json.dumps(dict(model=os.environ["SNU_GOM_MODEL"], poses=keep), indent=0))
+        print(f"\nwrote {len(keep)} crouch starts, hip height {min(k['hip_height'] for k in keep) * 1000:.0f}-"
+              f"{max(k['hip_height'] for k in keep) * 1000:.0f} mm, to {args.starts}")
     if args.json:
+        for result in results.values():
+            for r in result["bands"] + [result["standing"]]:
+                if r:
+                    r.pop("q", None)
         args.json.write_text(json.dumps(results, indent=1))
 
 

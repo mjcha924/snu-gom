@@ -23,14 +23,16 @@ from isaaclab.utils.math import quat_apply, quat_from_euler_xyz, quat_mul
 from snu_gom_walk.env import GomEnv
 from snu_gom_walk.model import ARM_JOINTS, LEG_JOINTS, ROOT
 
-STARTS = ("standing", "sitting", "back", "belly", "left_side", "right_side")
+STARTS = ("standing", "sitting", "crouch", "back", "belly", "left_side", "right_side")
 # Start mixes by training iteration (Microduck ground_state_mix): (iteration, probabilities over STARTS).
-STAGES_SIT = ((0, (0.5, 0.5, 0, 0, 0, 0)),)
+# "crouch": balanced flat-paw squats between sitting and standing (skills/crouch_starts.json, from
+# tools/getup_statics.py), a bridge for both halves: sitting down from them and rising from them.
+STAGES_SIT = ((0, (0.3, 0.3, 0.4, 0, 0, 0, 0)),)
 STAGES_FLOOR = (
-    (0, (0.40, 0.60, 0.00, 0.00, 0.00, 0.00)),
-    (600, (0.25, 0.35, 0.00, 0.30, 0.05, 0.05)),
-    (1500, (0.20, 0.25, 0.15, 0.25, 0.075, 0.075)),
-    (2500, (0.15, 0.20, 0.30, 0.25, 0.05, 0.05)),
+    (0, (0.30, 0.30, 0.40, 0, 0, 0, 0)),
+    (600, (0.20, 0.25, 0.25, 0, 0.20, 0.05, 0.05)),
+    (1500, (0.15, 0.20, 0.15, 0.15, 0.20, 0.075, 0.075)),
+    (2500, (0.10, 0.15, 0.15, 0.30, 0.20, 0.05, 0.05)),
 )
 SIT_POSE_DEG = {"hip": 95.0, "knee": 5.0, "ankle": 20.0}  # teddy-bear sit: legs straight out front, bottom and paws down
 
@@ -48,7 +50,18 @@ class GomSitStandEnv(GomEnv):
         self.previous_actions = self.actions.clone()
         self.last_raw_actions = torch.zeros(self.num_envs, n, device=self.device)
         # wide leg scales (sitting needs ~80-100 deg of hip and knee), neck +-0.5 rad, arms +-1 rad
-        self.scales = torch.tensor([0.3, 0.35, 1.2, 1.2, 0.8] * 2 + [0.6, 0.5] + [1.0] * len(self.arm_ids), device=self.device)
+        # Policies trained before skill_actions="full_pitch" used a symmetric hip/knee scale (1.6 rad; fall_b 1.2).
+        legacy = getattr(cfg, "sit_leg_scale", 1.6)
+        self.scales = torch.tensor([0.3, 0.35, legacy, legacy, 0.8] * 2 + [0.6, 0.5] + [1.0] * len(self.arm_ids), device=self.device)
+        # Hip pitch, knee and ankle: action +-1 reaches the joint limit on each side of the stance pose, so sitting
+        # (hip ~95 deg) and deep crouches are reachable. A symmetric 1.2 rad scale capped the hip at ~77 deg (sit_d).
+        neutral = self.robot.data.default_joint_pos[0, self.act_ids]
+        limits = self.robot.data.soft_joint_pos_limits[0, self.act_ids]
+        pitch = torch.tensor([("hip_pitch" in n or "knee" in n or "ankle" in n) for n in
+                              [self.robot.joint_names[i] for i in self.act_ids]], device=self.device)
+        pitch &= getattr(cfg, "skill_actions", None) == "full_pitch"
+        self.scale_up = torch.where(pitch, (limits[:, 1] - neutral).clamp_min(0.05), self.scales)
+        self.scale_down = torch.where(pitch, (neutral - limits[:, 0]).clamp_min(0.05), self.scales)
         self.knee_left, self.knee_right = self.knee_columns  # knee columns within the leg block of act_ids
         speeds = list(self.leg_speed_limits.tolist()) + [6.0, 6.0] + [6.0] * len(self.arm_ids)
         self.act_speed_limits = torch.tensor(speeds, device=self.device)
@@ -63,6 +76,7 @@ class GomSitStandEnv(GomEnv):
             raise ValueError(f"Expected one torso body, found {base_names}")
         self.weight = self.robot_mass * 9.81
         self._build_sit_starts()
+        self._load_crouch_starts()
         self.low_height = float(self.sit_heights.mean())  # base height when sitting: the "lowest" baseline
         self.iteration = 0
 
@@ -144,6 +158,12 @@ class GomSitStandEnv(GomEnv):
         self.sit_nominal = torch.tensor([nominal[n] for n in names], device=self.device)[self.leg_ids]
 
     # ---- actions
+    def to_offset(self, actions):
+        return torch.where(actions > 0, actions * self.scale_up, actions * self.scale_down)
+
+    def to_action(self, offset):
+        return torch.where(offset > 0, offset / self.scale_up, offset / self.scale_down)
+
     def _pre_physics_step(self, actions):
         if self.randomizing and self.cfg.randomize_disturbances:  # one-step action delay on a random subset
             delayed = torch.where(self.delay_mask[:, None], self.last_raw_actions, actions)
@@ -151,7 +171,7 @@ class GomSitStandEnv(GomEnv):
             actions = delayed
         self.previous_actions.copy_(self.actions)
         neutral = self.robot.data.default_joint_pos[:, self.act_ids]
-        desired = neutral + actions.clamp(-1, 1) * self.scales
+        desired = neutral + self.to_offset(actions.clamp(-1, 1))
         limits = self.robot.data.soft_joint_pos_limits[:, self.act_ids]
         desired = torch.clamp(desired, limits[..., 0], limits[..., 1])
         desired[:, self.knee_left] = desired[:, self.knee_left].clamp_min(0.0)  # knees only on their natural side
@@ -159,7 +179,7 @@ class GomSitStandEnv(GomEnv):
         previous = self.targets[:, self.act_ids]
         step = self.act_speed_limits * self.step_dt
         self.targets[:, self.act_ids] = previous + torch.clamp(desired - previous, -step, step)
-        self.actions = (self.targets[:, self.act_ids] - neutral) / self.scales
+        self.actions = self.to_action(self.targets[:, self.act_ids] - neutral)
         # command flips every 3-5 s (training); evaluation sets its own schedule
         self.since_flip += self.step_dt
         if not self.cfg.evaluation:
@@ -201,6 +221,16 @@ class GomSitStandEnv(GomEnv):
             data.applied_torque[:, self.act_ids],
         ], dim=-1)
         return {"policy": policy, "critic": critic}
+
+    def _load_crouch_starts(self):
+        import json
+
+        data = json.loads((ROOT / "skills/crouch_starts.json").read_text())
+        default = self.robot.data.default_joint_pos[0].tolist()
+        rows = [[pose["q"].get(name, default[i]) for i, name in enumerate(self.robot.joint_names)] for pose in data["poses"]]
+        self.crouch_joints = torch.tensor(rows, device=self.device, dtype=torch.float)
+        self.crouch_leans = torch.tensor([pose["lean"] for pose in data["poses"]], device=self.device)
+        self.crouch_heights = torch.tensor([pose["base_height"] for pose in data["poses"]], device=self.device)
 
     # ---- rewards
     def height(self):
@@ -288,7 +318,7 @@ class GomSitStandEnv(GomEnv):
         # fall left it lying for the rest of a 12 s episode, nearly all experience was lying down, and sit_a-c never
         # learned to stand. Robots that start lying keep their whole episode to get up.
         upright = -self.robot.data.projected_gravity_b[:, 2]
-        started_up = self.start_kind <= STARTS.index("sitting")
+        started_up = self.start_kind <= STARTS.index("crouch")
         fallen = started_up & (upright < 0.3) & (self.episode_length_buf > 5)
         if not self.cfg.evaluation:
             invalid |= fallen
@@ -331,6 +361,15 @@ class GomSitStandEnv(GomEnv):
         sit_root[:, 2] = self.scene.env_origins[env_ids, 2] + self.sit_heights[pick]
         root = torch.where(sitting[:, None], sit_root, root)
         positions = torch.where(sitting[:, None], self.sit_joints[pick], positions)
+        # crouching: paws flat, statics-balanced, dropped from 3 mm
+        crouch = kind == STARTS.index("crouch")
+        pick = torch.randint(0, len(self.crouch_heights), (n,), device=self.device)
+        lean = self.crouch_leans[pick]
+        crouch_root = root.clone()
+        crouch_root[:, 3:7] = quat_mul(heading, quat_from_euler_xyz(torch.zeros_like(lean), lean, torch.zeros_like(lean)))
+        crouch_root[:, 2] = self.scene.env_origins[env_ids, 2] + self.crouch_heights[pick] + 0.003
+        root = torch.where(crouch[:, None], crouch_root, root)
+        positions = torch.where(crouch[:, None], self.crouch_joints[pick], positions)
         # lying: on the back / belly / a side, tilted part way (0.5-1.0 x 90 deg) so rolling has a gradient
         lying = kind >= STARTS.index("back")
         half = math.pi / 2 * (0.5 + 0.5 * torch.rand(n, device=self.device))
@@ -344,11 +383,11 @@ class GomSitStandEnv(GomEnv):
         lie_root[:, 3:7] = quat_mul(heading, quat_from_euler_xyz(roll, pitch, torch.zeros_like(roll)))
         lie_root[:, 2] = self.scene.env_origins[env_ids, 2] + 0.17  # dropped, settles in the first ~0.4 s
         root = torch.where(lying[:, None], lie_root, root)
-        upright = ~(sitting | lying)
+        upright = ~(sitting | lying | crouch)
         root[upright, 3:7] = heading[upright]
         if not self.cfg.evaluation:
             noise = (torch.rand_like(positions[:, self.act_ids]) * 2 - 1) * 0.3
-            positions[:, self.act_ids] += noise * lying[:, None] + 0.25 * noise * sitting[:, None]
+            positions[:, self.act_ids] += noise * lying[:, None] + 0.25 * noise * (sitting | crouch)[:, None]
         limits = self.robot.data.soft_joint_pos_limits[env_ids]
         positions = torch.clamp(positions, limits[..., 0], limits[..., 1])
         self.robot.write_root_pose_to_sim(root[:, :7], env_ids)
@@ -356,14 +395,15 @@ class GomSitStandEnv(GomEnv):
         self.robot.write_joint_state_to_sim(positions, torch.zeros_like(positions), env_ids=env_ids)
         self.targets[env_ids] = positions
         self.robot.set_joint_position_target(positions, env_ids=env_ids)
-        self.actions[env_ids] = ((positions[:, self.act_ids] - self.robot.data.default_joint_pos[env_ids][:, self.act_ids])
-                                 / self.scales).clamp(-1, 1)
+        self.actions[env_ids] = self.to_action(positions[:, self.act_ids]
+                                               - self.robot.data.default_joint_pos[env_ids][:, self.act_ids]).clamp(-1, 1)
         self.previous_actions[env_ids] = self.actions[env_ids]
         self.last_raw_actions[env_ids] = self.actions[env_ids]
         # first command: sitters and lying robots are asked to stand 70% of the time, standing robots to sit
         on_floor = (sitting | lying).float()
         ask_stand = torch.rand(n, device=self.device) < 0.7
         self.command[env_ids] = torch.where(on_floor > 0, (~ask_stand).float(), ask_stand.float())
+        self.command[env_ids] = torch.where(crouch, (torch.rand(n, device=self.device) < 0.5).float(), self.command[env_ids])
         if self.cfg.evaluation:
             self.command[env_ids] = 0.0
         self.flip_timer[env_ids] = 4.0 + 2.0 * torch.rand(n, device=self.device)
