@@ -23,20 +23,22 @@ from isaaclab.utils.math import quat_apply, quat_from_euler_xyz, quat_mul
 from snu_gom_walk.env import GomEnv
 from snu_gom_walk.model import ARM_JOINTS, LEG_JOINTS, ROOT
 
-STARTS = ("standing", "sitting", "crouch", "back", "belly", "left_side", "right_side")
+STARTS = ("standing", "sitting", "crouch", "landed", "back", "belly", "left_side", "right_side")
 # Start mixes by training iteration (Microduck ground_state_mix): (iteration, probabilities over STARTS).
 # "crouch": balanced flat-paw squats between sitting and standing (skills/crouch_starts.json, from
 # tools/getup_statics.py), a bridge for both halves: sitting down from them and rising from them.
-STAGES_SIT = ((0, (0.3, 0.3, 0.4, 0, 0, 0, 0)),)
+# "landed": final poses of the protective fall policy (skills/landing_starts.npz), so stand-up learns from where
+# falls actually end: kneeling, on a side, on the back.
+STAGES_SIT = ((0, (0.3, 0.3, 0.4, 0, 0, 0, 0, 0)),)
 # Separate policies, as Microduck: "sit" only sits down (command held at 1), "stand" only gets up (held at 0).
 # One policy for both (sit_e) learned to stand but ignored the sit command: staying tall paid more and risked nothing.
-STAGES_SITDOWN = ((0, (0.45, 0.15, 0.40, 0, 0, 0, 0)),)
-STAGES_STANDUP = ((0, (0.10, 0.50, 0.40, 0, 0, 0, 0)),)
+STAGES_SITDOWN = ((0, (0.45, 0.15, 0.40, 0, 0, 0, 0, 0)),)
+STAGES_STANDUP = ((0, (0.10, 0.10, 0.40, 0.40, 0, 0, 0, 0)), (800, (0.05, 0.15, 0.25, 0.55, 0, 0, 0, 0)))
 STAGES_FLOOR = (
-    (0, (0.30, 0.30, 0.40, 0, 0, 0, 0)),
-    (600, (0.20, 0.25, 0.25, 0, 0.20, 0.05, 0.05)),
-    (1500, (0.15, 0.20, 0.15, 0.15, 0.20, 0.075, 0.075)),
-    (2500, (0.10, 0.15, 0.15, 0.30, 0.20, 0.05, 0.05)),
+    (0, (0.30, 0.30, 0.40, 0, 0, 0, 0, 0)),
+    (600, (0.20, 0.25, 0.25, 0, 0, 0.20, 0.05, 0.05)),
+    (1500, (0.15, 0.20, 0.15, 0, 0.15, 0.20, 0.075, 0.075)),
+    (2500, (0.10, 0.15, 0.15, 0, 0.30, 0.20, 0.05, 0.05)),
 )
 SIT_POSE_DEG = {"hip": 95.0, "knee": 5.0, "ankle": 20.0}  # teddy-bear sit: legs straight out front, bottom and paws down
 
@@ -82,6 +84,8 @@ class GomSitStandEnv(GomEnv):
         self.weight = self.robot_mass * 9.81
         self._build_sit_starts()
         self._load_crouch_starts()
+        self._load_landing_starts()
+        self.splay_ids = [i for i, n in enumerate(self.robot.joint_names) if "hip_roll" in n or "hip_yaw" in n]
         self.low_height = float(self.sit_heights.mean())  # base height when sitting: the "lowest" baseline
         self.iteration = 0
 
@@ -237,6 +241,17 @@ class GomSitStandEnv(GomEnv):
         self.crouch_leans = torch.tensor([pose["lean"] for pose in data["poses"]], device=self.device)
         self.crouch_heights = torch.tensor([pose["base_height"] for pose in data["poses"]], device=self.device)
 
+    def _load_landing_starts(self):
+        path = ROOT / "skills/landing_starts.npz"
+        if not path.exists():
+            self.landing_joints = None
+            return
+        data = np.load(path)
+        order = [list(data["joint_names"]).index(n) for n in self.robot.joint_names]
+        self.landing_joints = torch.tensor(data["joint_pos"][:, order], device=self.device, dtype=torch.float)
+        self.landing_quats = torch.tensor(data["quat"], device=self.device, dtype=torch.float)
+        self.landing_heights = torch.tensor(data["height"], device=self.device, dtype=torch.float)
+
     # ---- rewards
     def height(self):
         return self.robot.data.root_pos_w[:, 2] - self.scene.env_origins[:, 2]
@@ -287,6 +302,9 @@ class GomSitStandEnv(GomEnv):
             "sit_seated": 4.0 * sitting * sit,
             "sit_upright": 1.0 * upright.clamp(0, 1).square() * sit,
             "sit_pose": 2.0 * torch.exp(-sit_error / 0.05) * sitting * sit,
+            # guide toward the sitting pose all the way down, legs parallel (sitdown_a lowered itself by splaying)
+            "sit_shape": 1.0 * torch.exp(-sit_error / 0.4) * sit,
+            "sit_legs": -2.0 * data.joint_pos[:, self.splay_ids].square().sum(dim=-1) * sit,
             "sit_still": -0.05 * data.root_ang_vel_b.square().sum(dim=-1) * sitting * sit,
             # both: land softly, keep the head off the floor, spare the motors
             "soft_landing": -0.5 * ((base_force - 2.0 * self.weight) / self.weight).clamp_min(0).square(),
@@ -392,7 +410,16 @@ class GomSitStandEnv(GomEnv):
         lie_root[:, 3:7] = quat_mul(heading, quat_from_euler_xyz(roll, pitch, torch.zeros_like(roll)))
         lie_root[:, 2] = self.scene.env_origins[env_ids, 2] + 0.17  # dropped, settles in the first ~0.4 s
         root = torch.where(lying[:, None], lie_root, root)
-        upright = ~(sitting | lying | crouch)
+        # landed: a protective-fall end pose, turned to a random heading
+        landed = kind == STARTS.index("landed")
+        if self.landing_joints is not None and landed.any():
+            pick = torch.randint(0, len(self.landing_heights), (n,), device=self.device)
+            land_root = root.clone()
+            land_root[:, 3:7] = quat_mul(heading, self.landing_quats[pick])
+            land_root[:, 2] = self.scene.env_origins[env_ids, 2] + self.landing_heights[pick] + 0.003
+            root = torch.where(landed[:, None], land_root, root)
+            positions = torch.where(landed[:, None], self.landing_joints[pick], positions)
+        upright = ~(sitting | lying | crouch | landed)
         root[upright, 3:7] = heading[upright]
         if not self.cfg.evaluation:
             noise = (torch.rand_like(positions[:, self.act_ids]) * 2 - 1) * 0.3
@@ -409,7 +436,7 @@ class GomSitStandEnv(GomEnv):
         self.previous_actions[env_ids] = self.actions[env_ids]
         self.last_raw_actions[env_ids] = self.actions[env_ids]
         # first command: sitters and lying robots are asked to stand 70% of the time, standing robots to sit
-        on_floor = (sitting | lying).float()
+        on_floor = (sitting | lying | landed).float()
         ask_stand = torch.rand(n, device=self.device) < 0.7
         self.command[env_ids] = torch.where(on_floor > 0, (~ask_stand).float(), ask_stand.float())
         self.command[env_ids] = torch.where(crouch, (torch.rand(n, device=self.device) < 0.5).float(), self.command[env_ids])

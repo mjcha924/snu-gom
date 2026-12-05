@@ -31,6 +31,7 @@ def main():
     ap.add_argument("--debug", action="store_true")
     ap.add_argument("--task", choices=["sitstand", "fall"], default="sitstand")
     ap.add_argument("--push", type=float, nargs=2, metavar=("SPEED", "DEG"), help="fall: push speed m/s and direction (0 = forward, 90 = left)")
+    ap.add_argument("--save-final", type=Path, help="save every robot's final pose (root height, orientation, joints) to this npz")
     AppLauncher.add_app_launcher_args(ap)
     args = ap.parse_args()
     args.headless = True
@@ -131,6 +132,13 @@ def main():
             record["contacts"].append(env.foot_state()[0][0].cpu().numpy())
             record["base_force"].append(float(base[0]))
             record["head_force"].append(float(head[0]))
+        if args.save_final:
+            data = env.robot.data
+            args.save_final.parent.mkdir(parents=True, exist_ok=True)
+            np.savez_compressed(args.save_final, joint_names=np.array(env.robot.joint_names),
+                                height=(data.root_pos_w[:, 2] - env.scene.env_origins[:, 2]).cpu().numpy(),
+                                quat=data.root_quat_w.cpu().numpy(), joint_pos=data.joint_pos.cpu().numpy(),
+                                speed=torch.linalg.vector_norm(data.root_lin_vel_w, dim=-1).cpu().numpy())
         final_cmd_stand = bool(env.command[0] < 0.5)
         ended = m["standing"] if final_cmd_stand else m["sitting"]
         args.out.mkdir(parents=True, exist_ok=True)
