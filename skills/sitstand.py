@@ -36,7 +36,8 @@ STAGES_SIT = ((0, (0.3, 0.3, 0.4, 0, 0, 0, 0, 0, 0)),)
 # Separate policies, as Microduck: "sit" only sits down (command held at 1), "stand" only gets up (held at 0).
 # One policy for both (sit_e) learned to stand but ignored the sit command: staying tall paid more and risked nothing.
 STAGES_SITDOWN = ((0, (0.30, 0.10, 0.30, 0, 0.30, 0, 0, 0, 0)),)
-STAGES_STANDUP = ((0, (0.10, 0.10, 0.40, 0.40, 0, 0, 0, 0, 0)), (800, (0.05, 0.15, 0.25, 0.55, 0, 0, 0, 0, 0)))
+# standup_b (landings only, no path) never rose from a landing in 1600 iterations; path starts give it a ladder.
+STAGES_STANDUP = ((0, (0.05, 0.15, 0.30, 0.20, 0.30, 0, 0, 0, 0)),)
 STAGES_FLOOR = (
     (0, (0.30, 0.30, 0.40, 0, 0, 0, 0, 0, 0)),
     (600, (0.20, 0.25, 0.25, 0, 0, 0, 0.20, 0.05, 0.05)),
