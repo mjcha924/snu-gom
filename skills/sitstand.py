@@ -23,22 +23,25 @@ from isaaclab.utils.math import quat_apply, quat_from_euler_xyz, quat_mul
 from snu_gom_walk.env import GomEnv
 from snu_gom_walk.model import ARM_JOINTS, LEG_JOINTS, ROOT
 
-STARTS = ("standing", "sitting", "crouch", "landed", "back", "belly", "left_side", "right_side")
+STARTS = ("standing", "sitting", "crouch", "landed", "path", "back", "belly", "left_side", "right_side")
+UP_STARTS = ("standing", "sitting", "crouch", "path")  # these end the episode if the robot tips over
 # Start mixes by training iteration (Microduck ground_state_mix): (iteration, probabilities over STARTS).
 # "crouch": balanced flat-paw squats between sitting and standing (skills/crouch_starts.json, from
 # tools/getup_statics.py), a bridge for both halves: sitting down from them and rising from them.
 # "landed": final poses of the protective fall policy (skills/landing_starts.npz), so stand-up learns from where
 # falls actually end: kneeling, on a side, on the back.
-STAGES_SIT = ((0, (0.3, 0.3, 0.4, 0, 0, 0, 0, 0)),)
+# "path": poses part way from the deepest balanced squat to the sitting pose (a reverse curriculum for sitting
+# down: sitdown_b stopped at the deepest squat and never dropped onto its bottom).
+STAGES_SIT = ((0, (0.3, 0.3, 0.4, 0, 0, 0, 0, 0, 0)),)
 # Separate policies, as Microduck: "sit" only sits down (command held at 1), "stand" only gets up (held at 0).
 # One policy for both (sit_e) learned to stand but ignored the sit command: staying tall paid more and risked nothing.
-STAGES_SITDOWN = ((0, (0.45, 0.15, 0.40, 0, 0, 0, 0, 0)),)
-STAGES_STANDUP = ((0, (0.10, 0.10, 0.40, 0.40, 0, 0, 0, 0)), (800, (0.05, 0.15, 0.25, 0.55, 0, 0, 0, 0)))
+STAGES_SITDOWN = ((0, (0.30, 0.10, 0.30, 0, 0.30, 0, 0, 0, 0)),)
+STAGES_STANDUP = ((0, (0.10, 0.10, 0.40, 0.40, 0, 0, 0, 0, 0)), (800, (0.05, 0.15, 0.25, 0.55, 0, 0, 0, 0, 0)))
 STAGES_FLOOR = (
-    (0, (0.30, 0.30, 0.40, 0, 0, 0, 0, 0)),
-    (600, (0.20, 0.25, 0.25, 0, 0, 0.20, 0.05, 0.05)),
-    (1500, (0.15, 0.20, 0.15, 0, 0.15, 0.20, 0.075, 0.075)),
-    (2500, (0.10, 0.15, 0.15, 0, 0.30, 0.20, 0.05, 0.05)),
+    (0, (0.30, 0.30, 0.40, 0, 0, 0, 0, 0, 0)),
+    (600, (0.20, 0.25, 0.25, 0, 0, 0, 0.20, 0.05, 0.05)),
+    (1500, (0.15, 0.20, 0.15, 0, 0, 0.15, 0.20, 0.075, 0.075)),
+    (2500, (0.10, 0.15, 0.15, 0, 0, 0.30, 0.20, 0.05, 0.05)),
 )
 SIT_POSE_DEG = {"hip": 95.0, "knee": 5.0, "ankle": 20.0}  # teddy-bear sit: legs straight out front, bottom and paws down
 
@@ -85,6 +88,7 @@ class GomSitStandEnv(GomEnv):
         self._build_sit_starts()
         self._load_crouch_starts()
         self._load_landing_starts()
+        self._build_path_starts()
         self.splay_ids = [i for i, n in enumerate(self.robot.joint_names) if "hip_roll" in n or "hip_yaw" in n]
         self.low_height = float(self.sit_heights.mean())  # base height when sitting: the "lowest" baseline
         self.iteration = 0
@@ -241,6 +245,41 @@ class GomSitStandEnv(GomEnv):
         self.crouch_leans = torch.tensor([pose["lean"] for pose in data["poses"]], device=self.device)
         self.crouch_heights = torch.tensor([pose["base_height"] for pose in data["poses"]], device=self.device)
 
+    def _build_path_starts(self):
+        """Poses blended from the deepest balanced squat to the nominal sitting pose, lowest point 4 mm above the floor."""
+        import json
+
+        from skills.kinematics import Robot
+        from skills.shell import PART_LINKS, _collision_points, build_hulls, shell_dir
+
+        urdf = self.cfg.robot.spawn.asset_path
+        robot = Robot(urdf)
+        points = _collision_points(urdf)
+        for name, vertices in build_hulls(shell_dir()).items():
+            link = PART_LINKS[name]
+            points[link] = np.vstack([points.get(link, np.zeros((0, 3))), vertices])
+        poses = json.loads((ROOT / "skills/crouch_starts.json").read_text())["poses"]
+        deep = min(poses, key=lambda pose: pose["hip_height"])
+        names = self.robot.joint_names
+        default = self.robot.data.default_joint_pos[0].tolist()
+        squat = np.array([deep["q"].get(n, default[i]) for i, n in enumerate(names)])
+        sit = self.sit_joints[0].cpu().numpy() * 0
+        for i, n in enumerate(names):
+            sit[i] = float(self.sit_joints[:, i].mean())
+        sit_lean = float(self.sit_leans.mean())
+        rows, heights, leans = [], [], []
+        for alpha in np.linspace(0.1, 0.95, 24):
+            q = (1 - alpha) * squat + alpha * sit
+            lean = (1 - alpha) * deep["lean"] + alpha * sit_lean
+            frames = robot.frames(dict(zip(names, q.tolist())), _pitch(lean))
+            low = min((p @ frames[l][:3, :3].T + frames[l][:3, 3])[:, 2].min() for l, p in points.items() if l in frames)
+            rows.append(q)
+            heights.append(frames["base_link"][2, 3] - low + 0.004)
+            leans.append(lean)
+        self.path_joints = torch.tensor(np.array(rows), device=self.device, dtype=torch.float)
+        self.path_heights = torch.tensor(heights, device=self.device, dtype=torch.float)
+        self.path_leans = torch.tensor(leans, device=self.device, dtype=torch.float)
+
     def _load_landing_starts(self):
         path = ROOT / "skills/landing_starts.npz"
         if not path.exists():
@@ -341,7 +380,9 @@ class GomSitStandEnv(GomEnv):
         # fall left it lying for the rest of a 12 s episode, nearly all experience was lying down, and sit_a-c never
         # learned to stand. Robots that start lying keep their whole episode to get up.
         upright = -self.robot.data.projected_gravity_b[:, 2]
-        started_up = self.start_kind <= STARTS.index("crouch")
+        started_up = torch.zeros_like(upright, dtype=torch.bool)
+        for name in UP_STARTS:
+            started_up |= self.start_kind == STARTS.index(name)
         fallen = started_up & (upright < 0.3) & (self.episode_length_buf > 5)
         if not self.cfg.evaluation:
             invalid |= fallen
@@ -419,11 +460,20 @@ class GomSitStandEnv(GomEnv):
             land_root[:, 2] = self.scene.env_origins[env_ids, 2] + self.landing_heights[pick] + 0.003
             root = torch.where(landed[:, None], land_root, root)
             positions = torch.where(landed[:, None], self.landing_joints[pick], positions)
-        upright = ~(sitting | lying | crouch | landed)
+        # path: part way from the deepest squat to sitting, bottom or paws just above the floor
+        on_path = kind == STARTS.index("path")
+        pick = torch.randint(0, len(self.path_heights), (n,), device=self.device)
+        lean = self.path_leans[pick]
+        path_root = root.clone()
+        path_root[:, 3:7] = quat_mul(heading, quat_from_euler_xyz(torch.zeros_like(lean), lean, torch.zeros_like(lean)))
+        path_root[:, 2] = self.scene.env_origins[env_ids, 2] + self.path_heights[pick]
+        root = torch.where(on_path[:, None], path_root, root)
+        positions = torch.where(on_path[:, None], self.path_joints[pick], positions)
+        upright = ~(sitting | lying | crouch | landed | on_path)
         root[upright, 3:7] = heading[upright]
         if not self.cfg.evaluation:
             noise = (torch.rand_like(positions[:, self.act_ids]) * 2 - 1) * 0.3
-            positions[:, self.act_ids] += noise * lying[:, None] + 0.25 * noise * (sitting | crouch)[:, None]
+            positions[:, self.act_ids] += noise * lying[:, None] + 0.25 * noise * (sitting | crouch | on_path)[:, None]
         limits = self.robot.data.soft_joint_pos_limits[env_ids]
         positions = torch.clamp(positions, limits[..., 0], limits[..., 1])
         self.robot.write_root_pose_to_sim(root[:, :7], env_ids)
