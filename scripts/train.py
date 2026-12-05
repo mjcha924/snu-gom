@@ -30,6 +30,8 @@ def main():
     parser.add_argument("--task", choices=["stand", "walk", "getup", "crouch", "sitstand", "fall"], default="walk")
     parser.add_argument("--floor-starts", action="store_true", help="sitstand: also start lying on the back, belly and sides (staged)")
     parser.add_argument("--fall-weights", type=json.loads, help='fall: reward weights as JSON, e.g. {"head_touch": 3, "motor_torque": 2}')
+    parser.add_argument("--sit-mode", choices=["both", "sit", "stand"], default="both",
+                        help="sitstand: one policy for both commands, or a sit-down-only / stand-up-only policy")
     parser.add_argument("--penalty-start", type=int, default=500, help="sitstand: iteration where action-rate/torque penalties start ramping in")
     parser.add_argument("--crouch-max-drop", type=float, default=0.06, help="crouch: deepest commanded body drop in metres")
     parser.add_argument("--getup-curriculum", action="store_true", help="getup: reverse curriculum from mid-fall tilts to lying")
@@ -348,7 +350,7 @@ def main():
                 settings["fall_weights"] = args.fall_weights
         if args.task == "sitstand":
             settings.update(floor_starts=args.floor_starts, penalty_start=args.penalty_start, episode_length_s=12.0,
-                            skill_actions="full_pitch")
+                            skill_actions="full_pitch", sit_mode=args.sit_mode)
         if cfg.randomize:
             settings["randomize"] = True
             settings["randomize_disturbances"] = cfg.randomize_disturbances
@@ -426,6 +428,7 @@ def main():
 
             cfg.floor_starts = args.floor_starts
             cfg.penalty_start = args.penalty_start
+            cfg.sit_mode = args.sit_mode
             cfg.skill_actions = "full_pitch"
             cfg.episode_length_s = 12.0
             env = GomSitStandEnv(cfg)

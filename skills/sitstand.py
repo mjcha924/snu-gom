@@ -28,6 +28,10 @@ STARTS = ("standing", "sitting", "crouch", "back", "belly", "left_side", "right_
 # "crouch": balanced flat-paw squats between sitting and standing (skills/crouch_starts.json, from
 # tools/getup_statics.py), a bridge for both halves: sitting down from them and rising from them.
 STAGES_SIT = ((0, (0.3, 0.3, 0.4, 0, 0, 0, 0)),)
+# Separate policies, as Microduck: "sit" only sits down (command held at 1), "stand" only gets up (held at 0).
+# One policy for both (sit_e) learned to stand but ignored the sit command: staying tall paid more and risked nothing.
+STAGES_SITDOWN = ((0, (0.45, 0.15, 0.40, 0, 0, 0, 0)),)
+STAGES_STANDUP = ((0, (0.10, 0.50, 0.40, 0, 0, 0, 0)),)
 STAGES_FLOOR = (
     (0, (0.30, 0.30, 0.40, 0, 0, 0, 0)),
     (600, (0.20, 0.25, 0.25, 0, 0.20, 0.05, 0.05)),
@@ -40,6 +44,7 @@ SIT_POSE_DEG = {"hip": 95.0, "knee": 5.0, "ankle": 20.0}  # teddy-bear sit: legs
 class GomSitStandEnv(GomEnv):
     def __init__(self, cfg, render_mode=None, **kwargs):
         cfg.task = "sitstand"
+        self.mode = getattr(cfg, "sit_mode", None) or "both"
         cfg.action_space = len(LEG_JOINTS) + 2 + len(ARM_JOINTS)
         cfg.observation_space = 3 + 3 + 1 + 2 * cfg.action_space + cfg.action_space
         cfg.relaxed_termination = False
@@ -182,7 +187,7 @@ class GomSitStandEnv(GomEnv):
         self.actions = self.to_action(self.targets[:, self.act_ids] - neutral)
         # command flips every 3-5 s (training); evaluation sets its own schedule
         self.since_flip += self.step_dt
-        if not self.cfg.evaluation:
+        if not self.cfg.evaluation and self.mode == "both":
             self.flip_timer -= self.step_dt
             due = (self.flip_timer <= 0).nonzero(as_tuple=False).squeeze(-1)
             if len(due):
@@ -329,6 +334,10 @@ class GomSitStandEnv(GomEnv):
     # ---- resets
     def start_mix(self):
         stages = STAGES_FLOOR if getattr(self.cfg, "floor_starts", False) else STAGES_SIT
+        if self.mode == "sit":
+            stages = STAGES_SITDOWN
+        elif self.mode == "stand" and not getattr(self.cfg, "floor_starts", False):
+            stages = STAGES_STANDUP
         mix = stages[0][1]
         for start, probabilities in stages:
             if self.iteration >= start:
@@ -404,6 +413,8 @@ class GomSitStandEnv(GomEnv):
         ask_stand = torch.rand(n, device=self.device) < 0.7
         self.command[env_ids] = torch.where(on_floor > 0, (~ask_stand).float(), ask_stand.float())
         self.command[env_ids] = torch.where(crouch, (torch.rand(n, device=self.device) < 0.5).float(), self.command[env_ids])
+        if self.mode != "both":
+            self.command[env_ids] = float(self.mode == "sit")
         if self.cfg.evaluation:
             self.command[env_ids] = 0.0
         self.flip_timer[env_ids] = 4.0 + 2.0 * torch.rand(n, device=self.device)
