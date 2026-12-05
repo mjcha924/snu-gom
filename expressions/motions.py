@@ -76,6 +76,22 @@ MOTIONS = {
         (3.05, {"right": BARE_ARM}), (3.35, {"right": 70}), (3.65, {"right": BARE_ARM}), (4.3, {"right": 0}),
         (4.7, {"yaw": 0, "pitch": 12}), (5.1, {"pitch": 0}),
     ],
+    # Yes: three nods, chin tipping a little higher each time back up, a small happy dip at the end.
+    "nod_yes": [
+        (0.0, {}), (0.3, {"pitch": 16}), (0.6, {"pitch": -4}), (0.9, {"pitch": 16}), (1.2, {"pitch": -6}),
+        (1.5, {"pitch": 16}), (1.85, {"pitch": -8, "drop": 10}), (2.3, {"pitch": 0, "drop": 0}),
+    ],
+    # No: head shakes left and right, chin slightly down, arms a little forward.
+    "shake_no": [
+        (0.0, {}), (0.4, {"pitch": 6, "left": 12, "right": 12, "yaw": 25}), (0.85, {"yaw": -25}), (1.3, {"yaw": 25}),
+        (1.75, {"yaw": -25}), (2.2, {"yaw": 0}), (2.7, {"pitch": 0, "left": 0, "right": 0}),
+    ],
+    # Looking around the room: far left, far right, back to the front, then up at a standing person's face. Turning back
+    # and tipping up are done one after the other: together they swing the simulator's head box into the left arm.
+    "look_around": [
+        (0.0, {}), (0.8, {"yaw": 50, "pitch": -5}), (1.6, {}), (2.6, {"yaw": -50}), (3.4, {}), (4.1, {"yaw": 0}),
+        (4.7, {"pitch": -25}), (5.5, {}), (6.1, {"pitch": 0}),
+    ],
 }
 NEEDS_BARE_ARM = ("salute_high", "wave_high")
 
