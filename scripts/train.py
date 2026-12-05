@@ -27,7 +27,9 @@ def main():
     from isaaclab.app import AppLauncher
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("--task", choices=["stand", "walk", "getup", "crouch"], default="walk")
+    parser.add_argument("--task", choices=["stand", "walk", "getup", "crouch", "sitstand"], default="walk")
+    parser.add_argument("--floor-starts", action="store_true", help="sitstand: also start lying on the back, belly and sides (staged)")
+    parser.add_argument("--penalty-start", type=int, default=500, help="sitstand: iteration where action-rate/torque penalties start ramping in")
     parser.add_argument("--crouch-max-drop", type=float, default=0.06, help="crouch: deepest commanded body drop in metres")
     parser.add_argument("--getup-curriculum", action="store_true", help="getup: reverse curriculum from mid-fall tilts to lying")
     parser.add_argument("--getup-advance", type=float, default=0.5, help="getup curriculum: success rate needed to raise the tilt level")
@@ -339,6 +341,8 @@ def main():
             settings.update(getup_strong=args.getup_strong, getup_curriculum=args.getup_curriculum, getup_advance=args.getup_advance, episode_length_s=6.0)
         if args.task == "crouch":
             settings.update(crouch_max_drop=args.crouch_max_drop, episode_length_s=12.0)
+        if args.task == "sitstand":
+            settings.update(floor_starts=args.floor_starts, penalty_start=args.penalty_start, episode_length_s=12.0)
         if cfg.randomize:
             settings["randomize"] = True
             settings["randomize_disturbances"] = cfg.randomize_disturbances
@@ -400,7 +404,7 @@ def main():
             "versions": {name: importlib.metadata.version(name) for name in ["isaacsim", "isaaclab", "rsl-rl-lib", "torch"]},
         }
         (run_dir / "config.json").write_text(json.dumps(manifest, indent=2) + "\n")
-        for directory in ["snu_gom_walk", "scripts"]:
+        for directory in ["snu_gom_walk", "scripts", "skills"]:
             shutil.copytree(ROOT / directory, run_dir / "source" / directory, ignore=shutil.ignore_patterns("__pycache__"))
         configure_asset_cache(cfg, MODEL)
         if args.task == "getup":
@@ -411,6 +415,13 @@ def main():
             cfg.getup_advance = args.getup_advance
             cfg.episode_length_s = 6.0
             env = GomGetupEnv(cfg)
+        elif args.task == "sitstand":
+            from skills.sitstand import GomSitStandEnv
+
+            cfg.floor_starts = args.floor_starts
+            cfg.penalty_start = args.penalty_start
+            cfg.episode_length_s = 12.0
+            env = GomSitStandEnv(cfg)
         elif args.task == "crouch":
             from snu_gom_walk.crouch import GomCrouchEnv
 
