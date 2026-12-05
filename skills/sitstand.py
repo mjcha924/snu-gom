@@ -265,6 +265,7 @@ class GomSitStandEnv(GomEnv):
         settled = self.since_flip > 2.5
         log = {f"Reward/{name}": value.mean() for name, value in terms.items()}
         log["Metrics/penalty_ramp"] = torch.tensor(ramp, device=self.device)
+        log["Metrics/upright_fraction"] = (upright > 0.8).float().mean()
         stand_done = settled & (stand > 0)
         sit_done = settled & (sit > 0)
         if stand_done.any():
@@ -283,8 +284,16 @@ class GomSitStandEnv(GomEnv):
     def _get_dones(self):
         invalid = ~torch.isfinite(self.robot.data.root_state_w).all(dim=-1)
         invalid |= ~torch.isfinite(self.robot.data.joint_pos).all(dim=-1)
+        # A robot that started standing or sitting and tips past 72 deg ends its episode. Without this, one early
+        # fall left it lying for the rest of a 12 s episode, nearly all experience was lying down, and sit_a-c never
+        # learned to stand. Robots that start lying keep their whole episode to get up.
+        upright = -self.robot.data.projected_gravity_b[:, 2]
+        started_up = self.start_kind <= STARTS.index("sitting")
+        fallen = started_up & (upright < 0.3) & (self.episode_length_buf > 5)
+        if not self.cfg.evaluation:
+            invalid |= fallen
         timeout = self.episode_length_buf >= self.max_episode_length - 1
-        self.last_terminal = {"fallen": invalid.detach().clone(), "position": self.robot.data.root_pos_w.detach().clone()}
+        self.last_terminal = {"fallen": (invalid | fallen).detach().clone(), "position": self.robot.data.root_pos_w.detach().clone()}
         return invalid, timeout
 
     # ---- resets
