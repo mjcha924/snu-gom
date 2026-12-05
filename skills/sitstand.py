@@ -233,16 +233,19 @@ class GomSitStandEnv(GomEnv):
         rise = ((height - self.previous_height) / self.step_dt).clamp(-0.5, 0.5)
         load = data.applied_torque[:, self.leg_ids].abs() / self.leg_effort_limits
         ramp = min(1.0, max(0.1, (self.iteration - getattr(self.cfg, "penalty_start", 500)) / 1000.0 + 0.1)) if not self.cfg.evaluation else 1.0
+        # Height counts only while the torso is fairly upright (0 beyond 60 deg of tilt): lying on the back puts the
+        # torso higher than sitting does, and without this gate lying earned part of both height rewards (sit_a, floor_a).
+        gate = ((upright - 0.5) / 0.5).clamp(0, 1)
         terms = {
             # stand command
             "stand_upright": 2.0 * upright.clamp(0, 1).square() * stand,
-            "stand_height": 3.0 * progress * stand,
+            "stand_height": 3.0 * progress * gate * stand,
             "stand_rise": 2.0 * rise * stand * (height < 0.9 * self.stance_height).float(),
             "stand_pose": 3.0 * torch.exp(-stand_error / 0.02) * standing * stand,
             "stand_feet": 1.0 * (contacts.sum(dim=-1) == 2).float() * standing * stand,
             "stand_still": -0.05 * data.root_ang_vel_b.square().sum(dim=-1) * standing * stand,
             # sit command
-            "sit_down": 3.0 * (1.0 - progress.clamp(0, 1)) * sit,
+            "sit_down": 3.0 * (1.0 - progress.clamp(0, 1)) * gate * sit,
             "sit_seated": 4.0 * sitting * sit,
             "sit_upright": 1.0 * upright.clamp(0, 1).square() * sit,
             "sit_pose": 2.0 * torch.exp(-sit_error / 0.05) * sitting * sit,
