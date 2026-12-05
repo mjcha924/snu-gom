@@ -48,7 +48,8 @@ class GomSitStandEnv(GomEnv):
         self.previous_actions = self.actions.clone()
         self.last_raw_actions = torch.zeros(self.num_envs, n, device=self.device)
         # wide leg scales (sitting needs ~80-100 deg of hip and knee), neck +-0.5 rad, arms +-1 rad
-        self.scales = torch.tensor([0.3, 0.35, 1.6, 1.6, 0.8] * 2 + [0.6, 0.5] + [1.0] * len(self.arm_ids), device=self.device)
+        self.scales = torch.tensor([0.3, 0.35, 1.2, 1.2, 0.8] * 2 + [0.6, 0.5] + [1.0] * len(self.arm_ids), device=self.device)
+        self.knee_left, self.knee_right = self.knee_columns  # knee columns within the leg block of act_ids
         speeds = list(self.leg_speed_limits.tolist()) + [6.0, 6.0] + [6.0] * len(self.arm_ids)
         self.act_speed_limits = torch.tensor(speeds, device=self.device)
         self.command = torch.zeros(self.num_envs, device=self.device)  # 0 stand, 1 sit
@@ -153,6 +154,8 @@ class GomSitStandEnv(GomEnv):
         desired = neutral + actions.clamp(-1, 1) * self.scales
         limits = self.robot.data.soft_joint_pos_limits[:, self.act_ids]
         desired = torch.clamp(desired, limits[..., 0], limits[..., 1])
+        desired[:, self.knee_left] = desired[:, self.knee_left].clamp_min(0.0)  # knees only on their natural side
+        desired[:, self.knee_right] = desired[:, self.knee_right].clamp_max(0.0)
         previous = self.targets[:, self.act_ids]
         step = self.act_speed_limits * self.step_dt
         self.targets[:, self.act_ids] = previous + torch.clamp(desired - previous, -step, step)
