@@ -69,3 +69,35 @@ robot that ignores a 0.2 rad/s walking turn 37% of the term while foot-twist and
 against turning; tightening the scale to 0.1 (`s2r_b`) improved heading hold but not walking turns. Turning by an
 angle and turning in place, which the deploy runtime uses for steering, are unaffected. The same weakness to small
 yaw commands explains the larger straight-line drift.
+
+## Round 2: IMU filter, timing, bumps, walking turns
+
+New training errors (`--sim2real`): `--imu-filter-gain 0.02 0.3` (the policy's gravity comes from a complementary
+filter: gyro-propagated, pulled toward the accelerometer, which feels every footstep jolt), `--latency-jitter-ms 10`
+(each step's commands up to 10 ms later than the robot's base delay, never out of order), `--stale-reads 0.05`
+(a step repeats the previous sensor reading), and `--floor-bumps 5` (40 boxes 1–5 mm high round the start, cloned
+with the home scene; per-robot layouts as global colliders froze GPU PhysX at 1024 robots). Two new rewards:
+`--walk-turn-weight` (gait-averaged yaw rate vs a walking turn command, 0.15 rad/s scale) and `--drift-wide-weight`
+(gait-averaged sideways speed, 3 cm/s scale). The stress test gains IMU-filter, jitter and missed-read groups and a
+`--bumps` floor (150 boxes, rug removed so the route crosses them).
+
+- `s2r_c`: from `s2r_b`, new errors, 800 iterations.
+- `s2r_d`: as `s2r_c` plus `--walk-turn-weight 2`.
+- `s2r_e`: from `s2r_d`, plus `--drift-wide-weight 3`, mirrored bump layout, delay 0–50 ms, motors ×0.65–1.1.
+
+| | `paw-stride-v1` | `s2r_b` | `s2r_c` | `s2r_d` | `s2r_e` |
+| --- | --- | --- | --- | --- | --- |
+| Walk-turn 0.08 m/s, 14.3 °/s command (L / R) | 11.4 / −9.5 | 3.0 / −2.1 | 1.9 / −1.0 | 11.9 / −11.0 | 6.5 / −3.9 |
+| Walk-turn 0.17 m/s, 17.2 °/s | 12.7 | 4.2 | 2.7 | 16.1 | 13.7 |
+| Straight 13 s, sideways | +70 mm | +195 | +365 | +376 | +142 |
+| Stride / speed / roll | 93 mm / 0.169 / ±3.0° | 100 / 0.181 / ±4.5° | 103 / 0.187 / ±4.7° | 100 / 0.181 / ±5.1° | 93 / 0.170 / ±5.6° |
+| Stress: IMU filter gain 0.3 (standing of 16) | 10 | 3 | 16 | 16 | 16 |
+| Stress: delay 50 / 60 ms | 16 / 0 | 16 / 16 | 15 / 0 | 16 / 12 | 0 / 0 |
+| Stress: motors ×0.6 | 16 | 16 | 14 | 1 | 16 |
+| Stress: combined moderate / + IMU and timing | 14 / 9 | 14 / 16 | 14 / 13 | 16 / 14 | 10 / 10 |
+
+5 mm bumps cost every policy little (the 6 mm rug edge is harder). A fast IMU attitude estimate (gain ≥ 0.3, i.e.
+mostly accelerometer) knocked over the policies not trained with one when they stepped off the rug: the robot needs an
+IMU with proper fusion (or a slow filter), and `s2r_c` onward tolerate it anyway. The walk-turn reward restored
+walking turns (`s2r_d`) but turns under ~6 °/s are still mostly ignored. `s2r_e` fixed the sideways drift and the weak
+motors but lost delay tolerance (even inside its training range), walking turns and stride length: not used.
