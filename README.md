@@ -39,7 +39,7 @@ Everything below is **simulation only**. No policy has run on a real robot.
 | Crouch | Works: down to 53 mm lower, separate policy. Switching from walking and back: 64/64, 62/64 with randomized physics |
 | Greetings | Works: wave, salute, bow, peekaboo, happy bounce, curious look; arms and head scripted, crouch policy balances ([details](expressions/README.md)) |
 | Get up from the floor | Does not work; paused until there is a model of the outer shell |
-| Real robot | Not tried |
+| Real robot | Not tried. The [robot runtime](deploy/README.md) reproduces the training environment step by step; the motor interface waits for the board choice |
 
 Details: [curved-paw walking report](docs/experiments/curved-paw-walking.md) · [current walk policy](policies/paw-stride-v1/README.md) · [policy and progression](docs/RL.md)
 
@@ -125,7 +125,7 @@ python scripts/express.py --motion bow --crouch policies/paw-crouch-v1/model.pt 
 | 웅크리기 | 가능: 최대 53 mm까지 낮춤(별도 정책). 걷기와 전환 64/64, 무작위 물리 62/64 |
 | 인사 동작 | 가능: 손 흔들기, 경례, 인사(절), 까꿍, 신나서 통통 튀기, 갸웃거리기 ([설명](expressions/README.md)) |
 | 넘어진 뒤 일어서기 | 아직 안 됨. 외피 모델이 나올 때까지 보류 |
-| 실물 로봇 | 시도하지 않음 |
+| 실물 로봇 | 시도하지 않음. [로봇 런타임](deploy/README.md)은 학습 환경과 매 스텝 같은 결과를 냅니다. 모터 인터페이스는 보드를 정한 뒤 작성합니다 |
 
 ## 로봇
 
