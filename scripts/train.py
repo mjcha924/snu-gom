@@ -105,6 +105,7 @@ def main():
     parser.add_argument("--stale-reads", type=float, default=0.0, help="--sim2real: chance per step of repeating the last sensor read")
     parser.add_argument("--floor-bumps", type=float, nargs="?", const=5.0, metavar="MAX_MM",
                         help="home scene: 40 low boxes (1 mm to MAX_MM, default 5 mm high) round the start")
+    parser.add_argument("--drift-wide-weight", type=float, default=0.0, help="reward gait-averaged sideways speed while walking (3 cm/s scale)")
     parser.add_argument("--walk-turn-weight", type=float, default=0.0, help="reward gait-averaged yaw rate while walking (0.15 rad/s scale)")
     parser.add_argument("--neck-roll", action="store_true", help="sim-only neck roll motor (with --head-stabilization it levels the head)")
     parser.add_argument("--heading-hold", action="store_true", help="yaw-rate command from heading error (stops veering)")
@@ -262,8 +263,8 @@ def main():
         if args.floor_bumps is not None:
             if args.scene != "home" or not 1.0 < args.floor_bumps <= 20.0:
                 parser.error("--floor-bumps needs --scene home and a height of 1-20 mm")
-            cfg.floor_bumps = {"count": 40, "height": [0.001, args.floor_bumps / 1000], "size": [0.04, 0.25]}
-        cfg.walk_turn_weight = args.walk_turn_weight
+            cfg.floor_bumps = {"count": 40, "height": [0.001, args.floor_bumps / 1000], "size": [0.04, 0.25], "mirror": True}
+        cfg.walk_turn_weight, cfg.drift_wide_weight = args.walk_turn_weight, args.drift_wide_weight
         if args.carpet:
             cfg.carpet = {"thickness": args.carpet_thickness, "static_friction": 1.0, "dynamic_friction": 0.9,
                           "compliant_stiffness": 1.0e4, "compliant_damping": 150.0,
@@ -400,6 +401,8 @@ def main():
             settings["floor_bumps"] = cfg.floor_bumps
         if cfg.walk_turn_weight:
             settings["walk_turn_weight"] = cfg.walk_turn_weight
+        if cfg.drift_wide_weight:
+            settings["drift_wide_weight"] = cfg.drift_wide_weight
         if cfg.carpet:
             settings["carpet"] = cfg.carpet
         if cfg.speed_overrides:

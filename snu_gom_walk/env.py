@@ -257,6 +257,9 @@ class GomEnvCfg(DirectRLEnvCfg):
     # scale. The instant yaw term swings with every step and the 0.05 rad/s drift term is flat for a robot that
     # ignores a 0.25 rad/s turn, so neither pulled a walking robot into a turn.
     walk_turn_weight = 0.0
+    # drift_wide_weight: reward, while walking, for the gait-averaged sideways speed matching the command at a 3 cm/s
+    # scale. The drift term's lateral scale (drift_lateral_scale, 5 mm/s) gives no pull to a robot crabbing 3 cm/s.
+    drift_wide_weight = 0.0
     latency_ms = (0.0, 30.0)
     motor_strength_range = (0.85, 1.1)
     # speed_overrides: {joint_name: rad/s} replacing the provisional 1 rad/s leg speed limit (sim only).
@@ -1340,8 +1343,11 @@ class GomEnv(DirectRLEnv):
                               + torch.exp(-(drift_error[:, 1] / 0.05).square()))
             if self.cfg.drift_gated:
                 terms["drift"] = terms["drift"] * torch.exp(-((velocity[:, 0] - self.commands[:, 0]) / 0.05).square())
+            walking = (self.commands[:, 0] > 0.005) & ~self.turn_mode
+            if self.cfg.drift_wide_weight > 0:
+                terms["drift_wide"] = (self.cfg.drift_wide_weight * torch.exp(-(drift_error[:, 0] / 0.03).square())
+                                       * walking.float())
             if self.cfg.walk_turn_weight > 0:
-                walking = (self.commands[:, 0] > 0.005) & ~self.turn_mode
                 terms["walk_turn"] = (self.cfg.walk_turn_weight * torch.exp(-(drift_error[:, 1] / 0.15).square())
                                       * walking.float())
         if self.cfg.style_table is not None:

@@ -61,13 +61,18 @@ def build_bumps(path, bumps, seed=0):
     count = int(bumps.get("count", 24))
     low_h, high_h = bumps.get("height", (0.001, 0.005))
     low_s, high_s = bumps.get("size", (0.04, 0.25))
-    placed = 0
-    while placed < count:
+    mirror = bumps.get("mirror", False)  # each bump also at -y: no left/right bias to learn from the layout
+    layout = []
+    while len(layout) < count:
         x, y = rng.uniform(-1.0, 2.5), rng.uniform(-1.3, 1.3)
         if x * x + y * y < 0.3 ** 2:  # keep the start clear
             continue
         length, width = rng.uniform(low_s, high_s, 2)
         height, yaw = rng.uniform(low_h, high_h), rng.uniform(0, math.pi)
+        layout.append((x, y, length, width, height, yaw))
+        if mirror:
+            layout.append((x, -y, length, width, height, -yaw))
+    for placed, (x, y, length, width, height, yaw) in enumerate(layout[:count]):
         box = sim_utils.CuboidCfg(
             size=(float(length), float(width), float(height) + 0.001),  # 1 mm sunk into the floor
             collision_props=sim_utils.CollisionPropertiesCfg(contact_offset=0.001, rest_offset=0.0),
@@ -75,5 +80,4 @@ def build_bumps(path, bumps, seed=0):
         )
         box.func(f"{path}/bump_{placed}", box, translation=(float(x), float(y), (float(height) - 0.001) / 2),
                  orientation=(math.cos(yaw / 2), 0.0, 0.0, math.sin(yaw / 2)))
-        placed += 1
-    return placed
+    return min(len(layout), count)
