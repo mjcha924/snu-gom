@@ -67,7 +67,9 @@ def main():
     parser.add_argument("--schedule", help="JSON route instead of SCHEDULE, e.g. '[[0,0.08,0.25]]' (walk while turning)")
     parser.add_argument("--seconds", type=float, default=SECONDS)
     parser.add_argument("--bumps", type=float, nargs="?", const=5.0, metavar="MAX_MM",
-                        help="the floor gets 40 low boxes, 1 mm to MAX_MM (default 5) high (the training layout)")
+                        help="low boxes on the floor, 1 mm to MAX_MM (default 5) high")
+    parser.add_argument("--bumps-count", type=int, default=150,
+                        help="with --bumps: how many (training uses 40; at 150 the route crosses several)")
     AppLauncher.add_app_launcher_args(parser)
     args = parser.parse_args()
     args.headless = True
@@ -99,7 +101,7 @@ def main():
             setattr(cfg, key, value)
         cfg.evaluation = True
         cfg.floor_bumps = None if args.bumps is None else {
-            "count": 40, "height": [0.001, args.bumps / 1000], "size": [0.04, 0.25], "evaluation": True}
+            "count": args.bumps_count, "height": [0.001, args.bumps / 1000], "size": [0.04, 0.25], "evaluation": True}
         cfg.randomize_in_evaluation = False
         schedule = json.loads(args.schedule) if args.schedule else SCHEDULE
         cfg.command_schedule = schedule
@@ -242,7 +244,8 @@ def main():
                   flush=True)
         output = args.output or checkpoint.parent / f"stress_{checkpoint.stem}.json"
         output.write_text(json.dumps({"checkpoint": str(checkpoint), "schedule": schedule, "seconds": args.seconds,
-                                      "push_at": PUSH_AT, "bumps_mm": args.bumps, "groups": rows}, indent=2) + "\n")
+                                      "push_at": PUSH_AT, "bumps_mm": args.bumps,
+                                      "bumps_count": args.bumps_count if args.bumps else None, "groups": rows}, indent=2) + "\n")
         print(f"STRESS_RESULTS={output}", flush=True)
     finally:
         close_app(launcher)
