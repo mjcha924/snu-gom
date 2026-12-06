@@ -232,6 +232,9 @@ class GomEnvCfg(DirectRLEnvCfg):
     # strength (torque and stall torque) scaled within motor_strength_range. Sampled per robot at reset.
     # Ranges are estimates, not measurements.
     sim2real = False
+    # yaw_tolerance: yaw-rate tracking scale (rad/s) in the yaw reward exp(-((rate - command) / tol)^2). At 0.2 a robot
+    # that ignores a 0.2 rad/s walking turn still earns 37% of the term; 0.1 makes it 2%.
+    yaw_tolerance = 0.2
     joint_offset_deg = 2.0
     imu_tilt_deg = 2.0
     gyro_bias = 0.03
@@ -1130,7 +1133,7 @@ class GomEnv(DirectRLEnv):
         if self.cfg.tracking_tolerance:
             speed_tolerance = self.cfg.tracking_tolerance
         tracking = torch.exp(-((velocity[:, :2] - self.commands[:, :2]) / speed_tolerance).square().sum(dim=-1))
-        yaw = torch.exp(-((angular[:, 2] - self.commands[:, 2]) / 0.2).square())
+        yaw = torch.exp(-((angular[:, 2] - self.commands[:, 2]) / self.cfg.yaw_tolerance).square())
         posture = torch.exp(-gravity[:, :2].square().sum(dim=-1) / 0.08)
         contact_match = (contacts == expected_contacts).float().mean(dim=-1)
         clearance = torch.exp(-((heights - desired_heights) / 0.003).square()).mean(dim=-1)

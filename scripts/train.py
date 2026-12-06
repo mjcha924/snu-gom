@@ -91,6 +91,7 @@ def main():
     parser.add_argument("--randomize", action="store_true", help="domain randomization (friction, torso mass/CoM, gains, joints, pushes, noise, delay)")
     parser.add_argument("--sim2real", action="store_true",
                         help="with --randomize: also joint zero offsets, IMU tilt and gyro bias, 0-30 ms motor delay, motor strength")
+    parser.add_argument("--yaw-tolerance", type=float, default=0.2, help="yaw-rate tracking scale in the yaw reward (rad/s)")
     parser.add_argument("--joint-offset-deg", type=float, default=2.0, help="--sim2real: largest joint zero offset (deg)")
     parser.add_argument("--imu-tilt-deg", type=float, default=2.0, help="--sim2real: largest IMU mounting tilt (deg)")
     parser.add_argument("--gyro-bias", type=float, default=0.03, help="--sim2real: largest gyro bias per axis (rad/s)")
@@ -243,6 +244,7 @@ def main():
         cfg.push_walk_max = args.push_walk_max
         cfg.randomize = args.randomize
         cfg.randomize_disturbances = not args.randomize_physics_only
+        cfg.yaw_tolerance = args.yaw_tolerance
         if args.sim2real:
             cfg.sim2real, cfg.joint_offset_deg, cfg.imu_tilt_deg = True, args.joint_offset_deg, args.imu_tilt_deg
             cfg.gyro_bias, cfg.latency_ms, cfg.motor_strength_range = args.gyro_bias, tuple(args.latency_ms), tuple(args.motor_strength)
@@ -368,6 +370,8 @@ def main():
         if cfg.randomize:
             settings["randomize"] = True
             settings["randomize_disturbances"] = cfg.randomize_disturbances
+        if cfg.yaw_tolerance != 0.2:
+            settings["yaw_tolerance"] = cfg.yaw_tolerance
         if cfg.sim2real:
             settings.update(sim2real=True, joint_offset_deg=cfg.joint_offset_deg, imu_tilt_deg=cfg.imu_tilt_deg,
                             gyro_bias=cfg.gyro_bias, latency_ms=list(cfg.latency_ms),

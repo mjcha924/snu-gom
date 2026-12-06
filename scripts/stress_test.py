@@ -18,9 +18,10 @@ from pathlib import Path
 from runtime import ROOT, close_app, configure_asset_cache, configure_runtime
 
 SPEED = 0.17
-# Home scene: walks onto the 6 mm rug, turns left on it, walks off its side edge and stops 0.3 m short of the table legs.
-SCHEDULE = [[0.0, SPEED, None], [4.5, 0.0, "turn:90"], [7.5, SPEED, None], [11.5, 0.0, 0.0]]
-SECONDS = 13.5
+# Home scene: walks onto the 6 mm rug, turns left on it, walks off its side edge and stops about 0.25 m short of the
+# nearest table leg (at x 1.07, y 0.84 m; a robot that drifts into it counts as fallen).
+SCHEDULE = [[0.0, SPEED, None], [4.0, 0.0, "turn:90"], [7.0, SPEED, None], [10.5, 0.0, 0.0]]
+SECONDS = 12.0
 PUSH_AT = 3.0
 
 # group name -> {error: value}. Errors: latency_ms, joint_offset_deg, imu_tilt_deg, gyro_bias (rad/s per axis),
@@ -57,6 +58,8 @@ def main():
     parser.add_argument("--groups", help="comma-separated group-name prefixes to run (default: all)")
     parser.add_argument("--output", type=Path, help="JSON results (default: next to the checkpoint)")
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--schedule", help="JSON route instead of SCHEDULE, e.g. '[[0,0.08,0.25]]' (walk while turning)")
+    parser.add_argument("--seconds", type=float, default=SECONDS)
     AppLauncher.add_app_launcher_args(parser)
     args = parser.parse_args()
     args.headless = True
@@ -88,10 +91,11 @@ def main():
             setattr(cfg, key, value)
         cfg.evaluation = True
         cfg.randomize_in_evaluation = False
-        cfg.command_schedule = SCHEDULE
+        schedule = json.loads(args.schedule) if args.schedule else SCHEDULE
+        cfg.command_schedule = schedule
         cfg.scene.num_envs = per * len(groups)
         cfg.sim.device = args.device
-        cfg.episode_length_s = SECONDS + 1
+        cfg.episode_length_s = args.seconds + 1
         configure_asset_cache(cfg, MODEL)
         env = GomEnv(cfg)
         wrapped = RslRlVecEnvWrapper(env, clip_actions=1.0)
@@ -149,7 +153,7 @@ def main():
 
         observations, _ = wrapped.reset()
         origins = env.scene.env_origins
-        steps = round(SECONDS / env.step_dt)
+        steps = round(args.seconds / env.step_dt)
         alive = torch.ones(n, dtype=torch.bool, device=dev)
         fell_at = torch.full((n,), float("nan"), device=dev)
         fell_where = torch.full((n, 2), float("nan"), device=dev)
@@ -174,6 +178,7 @@ def main():
                 env.robot.write_root_velocity_to_sim(velocity, ids)
             if start_yaw is None:
                 start_yaw = yaw().clone()
+                last_yaw, turned_total = start_yaw.clone(), torch.zeros(n, device=dev)
             with torch.no_grad():
                 observations, _, dones, extras = wrapped.step(policy(observations))
             fallen = dones.bool() & ~extras["time_outs"].bool()
@@ -181,14 +186,17 @@ def main():
             fell_at[newly] = t + env.step_dt
             fell_where[newly] = (env.last_terminal["position"][newly, :2] - origins[newly, :2])
             alive &= ~fallen
+            now = yaw()
+            turned_total += torch.where(alive, torch.remainder(now - last_yaw + math.pi, 2 * math.pi) - math.pi, torch.zeros_like(now))
+            last_yaw = now
             change = (env.actions - previous).abs().mean(-1)
             previous = env.actions.clone()
             jitter += change * alive
             t = (step + 1) * env.step_dt
-            if 1.5 <= t < 4.5 or 8.5 <= t < 11.5:
+            if 1.5 <= t < 4.0 or 8.0 <= t < 10.5:
                 speed_sum += env.robot.data.root_lin_vel_b[:, 0]
                 speed_count += 1
-            if abs(t - 4.5) < env.step_dt / 2:
+            if abs(t - 4.0) < env.step_dt / 2:
                 drift_y = (env.robot.data.root_pos_w[:, 1] - origins[:, 1]).clone()
         heading_error = torch.rad2deg(torch.remainder(yaw() - start_yaw - math.pi / 2 + math.pi, 2 * math.pi) - math.pi)
 
@@ -207,15 +215,17 @@ def main():
                 "heading_error_deg": float(np.abs(pick(heading_error)).mean()) if k else None,
                 "drift_mm": float(1000 * np.abs(pick(drift_y)).mean()) if k else None,
                 "jitter": float(pick(jitter / steps).mean()) if k else None,
+                "turn_rate_deg_s": float(pick(torch.rad2deg(turned_total) / args.seconds).mean()) if k else None,
             })
-        print(f"{'group':26s} {'standing':>9s} {'speed':>7s} {'turn err':>9s} {'drift':>8s} {'jitter':>7s}")
+        print(f"{'group':26s} {'standing':>9s} {'speed':>7s} {'turn err':>9s} {'drift':>8s} {'jitter':>7s} {'yaw rate':>9s}")
         for r in rows:
             fmt = lambda v, f: "-" if v is None else f.format(v)
             print(f"{r['group']:26s} {r['standing']:>4d}/{r['robots']:<4d} {fmt(r['speed'], '{:.3f}'):>7s} "
-                  f"{fmt(r['heading_error_deg'], '{:.1f}°'):>9s} {fmt(r['drift_mm'], '{:.0f} mm'):>8s} {fmt(r['jitter'], '{:.4f}'):>7s}",
+                  f"{fmt(r['heading_error_deg'], '{:.1f}°'):>9s} {fmt(r['drift_mm'], '{:.0f} mm'):>8s} {fmt(r['jitter'], '{:.4f}'):>7s}"
+                  f" {fmt(r['turn_rate_deg_s'], '{:+.1f}°/s'):>9s}",
                   flush=True)
         output = args.output or checkpoint.parent / f"stress_{checkpoint.stem}.json"
-        output.write_text(json.dumps({"checkpoint": str(checkpoint), "schedule": SCHEDULE, "seconds": SECONDS,
+        output.write_text(json.dumps({"checkpoint": str(checkpoint), "schedule": schedule, "seconds": args.seconds,
                                       "push_at": PUSH_AT, "groups": rows}, indent=2) + "\n")
         print(f"STRESS_RESULTS={output}", flush=True)
     finally:
