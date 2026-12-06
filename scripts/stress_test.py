@@ -102,6 +102,8 @@ def main():
         cfg.evaluation = True
         cfg.floor_bumps = None if args.bumps is None else {
             "count": args.bumps_count, "height": [0.001, args.bumps / 1000], "size": [0.04, 0.25], "evaluation": True}
+        if args.bumps is not None:
+            cfg.carpet = None  # the rug would cover the bumps on the route (4 of them lie on it at 150)
         cfg.randomize_in_evaluation = False
         schedule = json.loads(args.schedule) if args.schedule else SCHEDULE
         cfg.command_schedule = schedule
