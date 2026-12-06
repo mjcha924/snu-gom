@@ -48,49 +48,32 @@ def build_home(path, carpet=None):
     rug.func(f"{path}/carpet", rug, translation=(start + length / 2, 0.0, thickness / 2))
 
 
-def build_bumps(path, origins, bumps, seed=0):
-    """Low static boxes on the floor round each robot's start (GomEnvCfg.floor_bumps): one triangle-mesh collider per
-    robot at path/env_<i>, so every robot gets its own layout. Returns how many robots got bumps."""
-    import numpy as np
-    import omni.usd
-    from pxr import Gf, PhysxSchema, UsdGeom, UsdPhysics, Vt
+def build_bumps(path, bumps, seed=0):
+    """Low static boxes on the floor round the robot's start (GomEnvCfg.floor_bumps), path/bump_<k>. Built in the
+    source environment and cloned like the rest of the home scene, so every robot has the same layout (its commands
+    send it over different parts of it). Per-robot layouts as global colliders broke GPU PhysX at 1024 robots
+    (it paired every bump with every robot: 17M broadphase pairs, then out of memory)."""
+    import math
 
-    stage = omni.usd.get_context().get_stage()
+    import numpy as np
+
     rng = np.random.default_rng(seed)
     count = int(bumps.get("count", 24))
     low_h, high_h = bumps.get("height", (0.001, 0.005))
     low_s, high_s = bumps.get("size", (0.04, 0.25))
-    corners = np.array([[x, y, z] for z in (0, 1) for y in (-0.5, 0.5) for x in (-0.5, 0.5)])
-    quads = np.array([[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]])
-    built = 0
-    UsdGeom.Scope.Define(stage, path)
-    for i, origin in enumerate(np.asarray(origins, dtype=float)):
-        if rng.random() >= bumps.get("fraction", 1.0):
+    placed = 0
+    while placed < count:
+        x, y = rng.uniform(-1.0, 2.5), rng.uniform(-1.3, 1.3)
+        if x * x + y * y < 0.3 ** 2:  # keep the start clear
             continue
-        points, faces = [], []
-        placed = 0
-        while placed < count:
-            x, y = rng.uniform(-1.0, 2.5), rng.uniform(-1.3, 1.3)
-            if x * x + y * y < 0.3 ** 2:  # keep the start clear
-                continue
-            length, width = rng.uniform(low_s, high_s, 2)
-            height, yaw = rng.uniform(low_h, high_h), rng.uniform(0, np.pi)
-            box = corners * [length, width, height + 0.001] - [0, 0, 0.001]
-            c, s = np.cos(yaw), np.sin(yaw)
-            box = box @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]) + [x, y, 0]
-            faces.append(quads + len(points) * 8)
-            points.append(box)
-            placed += 1
-        mesh = UsdGeom.Mesh.Define(stage, f"{path}/env_{i}")
-        mesh.CreatePointsAttr(Vt.Vec3fArray.FromNumpy(np.concatenate(points).astype(np.float32)))
-        mesh.CreateFaceVertexCountsAttr(Vt.IntArray([4] * (6 * count)))
-        mesh.CreateFaceVertexIndicesAttr(Vt.IntArray(np.concatenate(faces).ravel().tolist()))
-        mesh.CreateDisplayColorAttr([Gf.Vec3f(0.42, 0.40, 0.36)])
-        mesh.AddTranslateOp().Set(Gf.Vec3d(*origin[:2], 0.0))
-        UsdPhysics.CollisionAPI.Apply(mesh.GetPrim())
-        UsdPhysics.MeshCollisionAPI.Apply(mesh.GetPrim()).CreateApproximationAttr("none")
-        physx = PhysxSchema.PhysxCollisionAPI.Apply(mesh.GetPrim())
-        physx.CreateContactOffsetAttr(0.002)
-        physx.CreateRestOffsetAttr(0.0)
-        built += 1
-    return built
+        length, width = rng.uniform(low_s, high_s, 2)
+        height, yaw = rng.uniform(low_h, high_h), rng.uniform(0, math.pi)
+        box = sim_utils.CuboidCfg(
+            size=(float(length), float(width), float(height) + 0.001),  # 1 mm sunk into the floor
+            collision_props=sim_utils.CollisionPropertiesCfg(contact_offset=0.001, rest_offset=0.0),
+            visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(0.42, 0.40, 0.36), roughness=0.9),
+        )
+        box.func(f"{path}/bump_{placed}", box, translation=(float(x), float(y), (float(height) - 0.001) / 2),
+                 orientation=(math.cos(yaw / 2), 0.0, 0.0, math.sin(yaw / 2)))
+        placed += 1
+    return placed

@@ -249,9 +249,9 @@ class GomEnvCfg(DirectRLEnvCfg):
     # these values.
     latency_jitter_ms = 0.0
     stale_read_probability = 0.0
-    # floor_bumps (training only, home scene): static low boxes scattered round each robot's start, e.g.
-    # {"count": 24, "height": [0.001, 0.005], "size": [0.04, 0.25], "fraction": 0.7} (fraction of robots that get
-    # them; heights and sizes in m). "evaluation": True builds them in evaluation too (scripts/stress_test.py --bumps).
+    # floor_bumps (training only, home scene): static low boxes scattered round the robot's start, the same layout
+    # for every robot, e.g. {"count": 40, "height": [0.001, 0.005], "size": [0.04, 0.25]} (m). "evaluation": True
+    # builds them in evaluation too (scripts/stress_test.py --bumps).
     floor_bumps = None
     # walk_turn_weight: reward, while walking, for the gait-averaged yaw rate matching the command at a 0.15 rad/s
     # scale. The instant yaw term swings with every step and the 0.05 rad/s drift term is flat for a robot that
@@ -721,18 +721,16 @@ class GomEnv(DirectRLEnv):
             from .home import build_home
 
             build_home("/World/envs/env_0/Home", carpet=self.cfg.carpet)
-        self.scene.clone_environments(copy_from_source=False)
-        global_paths = ["/World/floor"]
         bumps = self.cfg.floor_bumps
         if bumps and (not self.cfg.evaluation or bumps.get("evaluation")):
             if self.cfg.scene_layout != "home":
-                raise ValueError("floor_bumps needs the home scene (5 m between robots)")
+                raise ValueError("floor_bumps needs the home scene")
             from .home import build_bumps
 
-            built = build_bumps("/World/bumps", self.scene.env_origins.cpu().numpy(), bumps, seed=self.cfg.seed or 0)
-            print(f"[floor bumps] {built} of {self.cfg.scene.num_envs} robots", flush=True)
-            global_paths.append("/World/bumps")
-        self.scene.filter_collisions(global_prim_paths=global_paths)
+            built = build_bumps("/World/envs/env_0/Bumps", bumps, seed=self.cfg.seed or 0)
+            print(f"[floor bumps] {built} boxes, the same layout for every robot", flush=True)
+        self.scene.clone_environments(copy_from_source=False)
+        self.scene.filter_collisions(global_prim_paths=["/World/floor"])
         self.scene.articulations["robot"] = self.robot
         self.scene.sensors["contacts"] = self.contacts
         light = sim_utils.DomeLightCfg(intensity=1500.0, color=(0.9, 0.92, 1.0))
