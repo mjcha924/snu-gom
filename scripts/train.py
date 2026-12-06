@@ -89,6 +89,15 @@ def main():
     parser.add_argument("--carpet-thickness", type=float, default=0.006, help="rug thickness (m) = the step at its edge")
     parser.add_argument("--randomize-physics-only", action="store_true", help="with --randomize: no pushes, sensor noise or action delay")
     parser.add_argument("--randomize", action="store_true", help="domain randomization (friction, torso mass/CoM, gains, joints, pushes, noise, delay)")
+    parser.add_argument("--sim2real", action="store_true",
+                        help="with --randomize: also joint zero offsets, IMU tilt and gyro bias, 0-30 ms motor delay, motor strength")
+    parser.add_argument("--joint-offset-deg", type=float, default=2.0, help="--sim2real: largest joint zero offset (deg)")
+    parser.add_argument("--imu-tilt-deg", type=float, default=2.0, help="--sim2real: largest IMU mounting tilt (deg)")
+    parser.add_argument("--gyro-bias", type=float, default=0.03, help="--sim2real: largest gyro bias per axis (rad/s)")
+    parser.add_argument("--latency-ms", type=float, nargs=2, default=[0.0, 30.0], metavar=("LOW", "HIGH"),
+                        help="--sim2real: motor-command delay range (ms, 2 ms steps)")
+    parser.add_argument("--motor-strength", type=float, nargs=2, default=[0.85, 1.1], metavar=("LOW", "HIGH"),
+                        help="--sim2real: per-motor torque factor range (hardware actuator model)")
     parser.add_argument("--neck-roll", action="store_true", help="sim-only neck roll motor (with --head-stabilization it levels the head)")
     parser.add_argument("--heading-hold", action="store_true", help="yaw-rate command from heading error (stops veering)")
     parser.add_argument("--heading-gain", type=float, default=1.5)
@@ -161,6 +170,8 @@ def main():
         parser.error("Init std must be positive; entropy and saturation weights nonnegative")
     if args.xc330_effort is not None and not 0 < args.xc330_effort <= 1.0:
         parser.error("XC330 effort must be in (0, 1] N·m")
+    if args.sim2real and not (args.randomize and not args.randomize_physics_only and args.actuator_model == "hardware"):
+        parser.error("--sim2real needs --randomize (with disturbances) and --actuator-model hardware")
     if args.init_from and args.checkpoint:
         parser.error("Use --checkpoint to resume the same experiment or --init-from to start a new one, not both")
     args.headless = True
@@ -232,6 +243,9 @@ def main():
         cfg.push_walk_max = args.push_walk_max
         cfg.randomize = args.randomize
         cfg.randomize_disturbances = not args.randomize_physics_only
+        if args.sim2real:
+            cfg.sim2real, cfg.joint_offset_deg, cfg.imu_tilt_deg = True, args.joint_offset_deg, args.imu_tilt_deg
+            cfg.gyro_bias, cfg.latency_ms, cfg.motor_strength_range = args.gyro_bias, tuple(args.latency_ms), tuple(args.motor_strength)
         if args.carpet:
             cfg.carpet = {"thickness": args.carpet_thickness, "static_friction": 1.0, "dynamic_friction": 0.9,
                           "compliant_stiffness": 1.0e4, "compliant_damping": 150.0,
@@ -354,6 +368,10 @@ def main():
         if cfg.randomize:
             settings["randomize"] = True
             settings["randomize_disturbances"] = cfg.randomize_disturbances
+        if cfg.sim2real:
+            settings.update(sim2real=True, joint_offset_deg=cfg.joint_offset_deg, imu_tilt_deg=cfg.imu_tilt_deg,
+                            gyro_bias=cfg.gyro_bias, latency_ms=list(cfg.latency_ms),
+                            motor_strength_range=list(cfg.motor_strength_range))
         if cfg.carpet:
             settings["carpet"] = cfg.carpet
         if cfg.speed_overrides:
