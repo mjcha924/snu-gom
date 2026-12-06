@@ -99,6 +99,13 @@ def main():
                         help="--sim2real: motor-command delay range (ms, 2 ms steps)")
     parser.add_argument("--motor-strength", type=float, nargs=2, default=[0.85, 1.1], metavar=("LOW", "HIGH"),
                         help="--sim2real: per-motor torque factor range (hardware actuator model)")
+    parser.add_argument("--imu-filter-gain", type=float, nargs=2, metavar=("LOW", "HIGH"),
+                        help="--sim2real: policy gravity from a complementary filter, per-robot gain per 20 ms step")
+    parser.add_argument("--latency-jitter-ms", type=float, default=0.0, help="--sim2real: extra per-step command delay, up to (ms)")
+    parser.add_argument("--stale-reads", type=float, default=0.0, help="--sim2real: chance per step of repeating the last sensor read")
+    parser.add_argument("--floor-bumps", type=float, nargs="?", const=5.0, metavar="MAX_MM",
+                        help="home scene: 24 low boxes (1 mm to MAX_MM, default 5) round 70%% of robots' starts")
+    parser.add_argument("--walk-turn-weight", type=float, default=0.0, help="reward gait-averaged yaw rate while walking (0.15 rad/s scale)")
     parser.add_argument("--neck-roll", action="store_true", help="sim-only neck roll motor (with --head-stabilization it levels the head)")
     parser.add_argument("--heading-hold", action="store_true", help="yaw-rate command from heading error (stops veering)")
     parser.add_argument("--heading-gain", type=float, default=1.5)
@@ -248,6 +255,15 @@ def main():
         if args.sim2real:
             cfg.sim2real, cfg.joint_offset_deg, cfg.imu_tilt_deg = True, args.joint_offset_deg, args.imu_tilt_deg
             cfg.gyro_bias, cfg.latency_ms, cfg.motor_strength_range = args.gyro_bias, tuple(args.latency_ms), tuple(args.motor_strength)
+            cfg.imu_filter_gain = tuple(args.imu_filter_gain) if args.imu_filter_gain else None
+            cfg.latency_jitter_ms, cfg.stale_read_probability = args.latency_jitter_ms, args.stale_reads
+        elif args.imu_filter_gain or args.latency_jitter_ms or args.stale_reads:
+            parser.error("--imu-filter-gain, --latency-jitter-ms and --stale-reads need --sim2real")
+        if args.floor_bumps is not None:
+            if args.scene != "home" or not 1.0 < args.floor_bumps <= 20.0:
+                parser.error("--floor-bumps needs --scene home and a height of 1-20 mm")
+            cfg.floor_bumps = {"count": 24, "height": [0.001, args.floor_bumps / 1000], "size": [0.04, 0.25], "fraction": 0.7}
+        cfg.walk_turn_weight = args.walk_turn_weight
         if args.carpet:
             cfg.carpet = {"thickness": args.carpet_thickness, "static_friction": 1.0, "dynamic_friction": 0.9,
                           "compliant_stiffness": 1.0e4, "compliant_damping": 150.0,
@@ -376,6 +392,14 @@ def main():
             settings.update(sim2real=True, joint_offset_deg=cfg.joint_offset_deg, imu_tilt_deg=cfg.imu_tilt_deg,
                             gyro_bias=cfg.gyro_bias, latency_ms=list(cfg.latency_ms),
                             motor_strength_range=list(cfg.motor_strength_range))
+            if cfg.imu_filter_gain is not None:
+                settings["imu_filter_gain"] = list(cfg.imu_filter_gain)
+            if cfg.latency_jitter_ms or cfg.stale_read_probability:
+                settings.update(latency_jitter_ms=cfg.latency_jitter_ms, stale_read_probability=cfg.stale_read_probability)
+        if cfg.floor_bumps:
+            settings["floor_bumps"] = cfg.floor_bumps
+        if cfg.walk_turn_weight:
+            settings["walk_turn_weight"] = cfg.walk_turn_weight
         if cfg.carpet:
             settings["carpet"] = cfg.carpet
         if cfg.speed_overrides:

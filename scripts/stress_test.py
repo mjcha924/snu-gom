@@ -27,7 +27,8 @@ PUSH_AT = 3.0
 # group name -> {error: value}. Errors: latency_ms, joint_offset_deg, imu_tilt_deg, gyro_bias (rad/s per axis),
 # strength (torque factor, all motors), kp (firmware P gain; trained 2400-4000), voltage (V; trained 4.5-5.25),
 # friction (robot material static friction; PhysX averages it with the floor's), torso_mass_g, noise (x the training
-# sensor noise), push (m/s at PUSH_AT while walking, direction spread over the group).
+# sensor noise), push (m/s at PUSH_AT while walking, direction spread over the group), imu_gain (attitude filter gain
+# per 20 ms step, 1 = raw accelerometer), jitter_ms (extra per-step command delay, up to), stale (missed-read chance).
 GROUPS = {"ideal": {}}
 GROUPS.update({f"delay {v} ms": {"latency_ms": v} for v in (10, 20, 30, 40, 50, 60)})
 GROUPS.update({f"joint zero ±{v}°": {"joint_offset_deg": v} for v in (1, 2, 3, 4, 5)})
@@ -40,12 +41,17 @@ GROUPS.update({f"foot friction {v}": {"friction": v} for v in (0.6, 0.45, 0.3, 0
 GROUPS.update({f"torso +{v} g": {"torso_mass_g": v} for v in (50, 100, 150, 200)})
 GROUPS.update({f"sensor noise ×{v}": {"noise": v} for v in (1, 2, 4)})
 GROUPS.update({f"push {v} m/s": {"push": v} for v in (0.2, 0.3, 0.4, 0.5, 0.6)})
+GROUPS.update({f"IMU filter gain {v}": {"imu_gain": v} for v in (1.0, 0.3, 0.05, 0.02)})
+GROUPS.update({f"delay 20 ms + jitter {v} ms": {"latency_ms": 20, "jitter_ms": v} for v in (10, 20)})
+GROUPS.update({f"stale reads {v:.0%}": {"stale": v} for v in (0.05, 0.15)})
 GROUPS["combined mild"] = {"latency_ms": 10, "joint_offset_deg": 1, "imu_tilt_deg": 1, "gyro_bias": 0.01, "strength": 0.95,
                            "friction": 0.8, "torso_mass_g": 30, "noise": 1}
 GROUPS["combined moderate"] = {"latency_ms": 20, "joint_offset_deg": 2, "imu_tilt_deg": 2, "gyro_bias": 0.03, "strength": 0.85,
                                "kp": 2400, "voltage": 4.7, "friction": 0.6, "torso_mass_g": 60, "noise": 1}
 GROUPS["combined harsh"] = {"latency_ms": 30, "joint_offset_deg": 3, "imu_tilt_deg": 3, "gyro_bias": 0.05, "strength": 0.75,
                             "kp": 2000, "voltage": 4.5, "friction": 0.45, "torso_mass_g": 100, "noise": 2}
+# The moderate robot with a filtered IMU, timing jitter and missed reads on top (added for s2r_c).
+GROUPS["combined moderate + IMU/timing"] = {**GROUPS["combined moderate"], "imu_gain": 0.1, "jitter_ms": 10, "stale": 0.03}
 
 
 def main():
@@ -60,6 +66,8 @@ def main():
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--schedule", help="JSON route instead of SCHEDULE, e.g. '[[0,0.08,0.25]]' (walk while turning)")
     parser.add_argument("--seconds", type=float, default=SECONDS)
+    parser.add_argument("--bumps", type=float, nargs="?", const=5.0, metavar="MAX_MM",
+                        help="every robot's floor gets 24 low boxes, 1 mm to MAX_MM (default 5) high")
     AppLauncher.add_app_launcher_args(parser)
     args = parser.parse_args()
     args.headless = True
@@ -90,6 +98,8 @@ def main():
         for key, value in saved["settings"].items():
             setattr(cfg, key, value)
         cfg.evaluation = True
+        cfg.floor_bumps = None if args.bumps is None else {
+            "count": 24, "height": [0.001, args.bumps / 1000], "size": [0.04, 0.25], "fraction": 1.0, "evaluation": True}
         cfg.randomize_in_evaluation = False
         schedule = json.loads(args.schedule) if args.schedule else SCHEDULE
         cfg.command_schedule = schedule
@@ -145,6 +155,12 @@ def main():
                     env.noise_gain[ids] = value
                 elif name == "push":
                     pushes[ids] = value
+                elif name == "imu_gain":
+                    env.imu_gain[ids] = value
+                elif name == "jitter_ms":
+                    env.jitter_steps[ids] = round(value / (1000 * env.physics_dt))
+                elif name == "stale":
+                    env.stale_probability[ids] = value
                 else:
                     raise ValueError(name)
         everyone = torch.arange(n, dtype=torch.int32)
@@ -226,7 +242,7 @@ def main():
                   flush=True)
         output = args.output or checkpoint.parent / f"stress_{checkpoint.stem}.json"
         output.write_text(json.dumps({"checkpoint": str(checkpoint), "schedule": schedule, "seconds": args.seconds,
-                                      "push_at": PUSH_AT, "groups": rows}, indent=2) + "\n")
+                                      "push_at": PUSH_AT, "bumps_mm": args.bumps, "groups": rows}, indent=2) + "\n")
         print(f"STRESS_RESULTS={output}", flush=True)
     finally:
         close_app(launcher)
