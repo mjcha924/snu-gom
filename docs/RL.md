@@ -1,12 +1,12 @@
 # How SNU GOM learned to walk / 스누곰 강화학습
 
-[Home](../README.md) · [Experiment reports](experiments/README.md) · [Setup and training](../HEADLESS_TRAINING.md) · [Current walk policy](../policies/paw-stride-v1/README.md)
+[Home](../README.md) · [Experiment reports](experiments/README.md) · [Setup and training](../HEADLESS_TRAINING.md) · [Current walk policy](../policies/paw-stride-v2/README.md)
 
 **Everything here is simulation only.** No policy has run on a real robot. / **모두 시뮬레이션 결과**이며 실물에서 실행한 정책은 없습니다.
 
-![The current walk: straight, turn right 90°, straight, turn left 45°, walk while turning, stop](media/paw-route.gif)
+![The current walk: straight, turn right 90°, straight, turn left 45°, walk while turning, stop](media/paw-stride-v2-route.gif)
 
-*Current walk (`paw-stride-v1`) on `v2_direct_paw`, the robot on its curved paws. Recorded Isaac Sim 5.1 physics, replayed in Isaac Sim 6.2. The head shell is for display.*
+*Current walk (`paw-stride-v2`) on `v2_direct_paw`, the robot on its curved paws. Recorded Isaac Sim 5.1 physics, replayed in Isaac Sim 6.2. The head shell is for display.*
 
 **Contents:** [The policy](#the-policy) · [What it is rewarded for](#what-it-is-rewarded-for) · [Making the simulation harder](#making-the-simulation-harder) · [Progression](#progression) · [What did not work](#what-did-not-work) · [Papers and open source](#papers-and-open-source) · [Next](#next) · [한국어 요약](#한국어-요약)
 
@@ -74,11 +74,13 @@ For one second after a training push, the footstep rewards are switched off so t
 | Torso mass, centre of mass | −80 to +120 g, ±10 mm |
 | Motor friction and rotor inertia | 0.8–1.25 × |
 | Supply voltage | 0.9–1.05 × 5 V |
-| Motor P gain | 2400–4000 |
-| Sensor noise, action delay | On; half the robots get a 20 ms delay |
+| Motor P gain | 2000–4800 |
+| Motor strength (torque) | 0.75–1.1 × per motor |
+| Joint zero (calibration) error | ±2.5° per joint |
+| IMU | Mounting tilt up to 3°, gyro bias ±0.05 rad/s, tilt from a complementary filter (accelerometer gain 0.02–0.3) |
+| Sensor noise, motor-command delay | Noise on; delay 0–40 ms per robot plus up to 10 ms per step; 5% of steps repeat the last reading |
 | Pushes (sudden torso speed change) | Up to 0.4 m/s standing, 0.1 m/s walking, every 5–10 s |
-| Floor | 6 mm rug edge |
-
+| Floor | 6 mm rug edge, 40 bumps 1–5 mm high |
 | Foot mass | 43–110 g (the printed paw's weight is not known) |
 
 These ranges are planning guesses, not measurements of the real robot. They are the settings of the current walk.
@@ -126,9 +128,10 @@ These ranges are planning guesses, not measurements of the real robot. They are 
 | 6. New torso | Fine-tuned for `v2_direct`, the direct-mount torso | ±4.7° roll, 1.96 m in 20 s | [v2_direct walking](experiments/v2-direct-walking.md) |
 | 7. `cadence` | Strong tilt penalty and a faster 0.55 s gait cycle | ±1.8° roll, 2.01 m in 20 s, turns of 30/45/90° gave 30.0/43.8/90.6°. Measured stride only 41–50 mm | [v2_direct walking](experiments/v2-direct-walking.md) |
 | 8. Curved paws | Same training on `v2_direct_paw`, the robot standing on its real paw shape | ±1.5° roll, but short uneven steps (37 mm stride), extra footfalls and a left knee bending backwards | [Curved-paw walking](experiments/curved-paw-walking.md) |
-| **9. `stride_e`, current** | Knee limit, mirror loss, contacts tied to the gait clock, stride reward, random foot mass | **Even 93 mm strides (46 / 43 mm steps)**, 0.17 m/s, ±3.0° roll, no backward knees | [Curved-paw walking](experiments/curved-paw-walking.md) |
+| 9. `stride_e` (`paw-stride-v1`) | Knee limit, mirror loss, contacts tied to the gait clock, stride reward, random foot mass | Even 93 mm strides (46 / 43 mm steps), 0.17 m/s, ±3.0° roll, no backward knees | [Curved-paw walking](experiments/curved-paw-walking.md) |
+| **10. `s2r_d` (`paw-stride-v2`), current** | Build errors (joint zeros, IMU mounting and filter, gyro bias, 0–40 ms delay with jitter, missed reads, motor strength), 5 mm bumps, walking-turn reward | **Combined moderate build errors: 16/16 stay up (was 14/16)**; walking turns 11–12°/s for 14°/s; 100 mm strides, 0.18 m/s, ±5.1° roll | [Sim-to-real walk](experiments/sim2real-walk.md) |
 
-Stages 4–9 start from earlier weights instead of from scratch. The ± roll figures are 1.41 × RMS, so 7° RMS in stage 3 is about
+Stages 4–10 start from earlier weights instead of from scratch. The ± roll figures are 1.41 × RMS, so 7° RMS in stage 3 is about
 ±10°. The stages used different robots and floors, so treat the trend as approximate.
 
 ## What did not work
@@ -190,7 +193,7 @@ More: [detailed BD-X and Olaf guide](PAPER_NOTES_BD-X_OLAF.md) · [full reading 
 
 - **정책:** 45개 관측값을 받아 초당 50번 다리 관절 10개의 목표 각도를 내는 작은 신경망(128-128-64)입니다. 팔과 머리는 스크립트로 움직입니다.
 - **학습:** Isaac Lab에서 로봇 1024대를 동시에 시뮬레이션하고 RSL-RL의 PPO로 학습합니다. 마찰, 질량, 전압, 모터 게인, 센서 잡음, 지연, 밀기를 무작위로 바꿉니다.
-- **발전 과정:** 미끄러짐 → 스크립트 보행 실패 → 빠른 동적 걸음 → 모터 모델과 6 mm 카펫 → 각도 지정 회전 → 좌우 흔들림 ±4.7°에서 ±1.8°로 감소 → 실제 곰 발바닥 모양으로 교체 → 고른 93 mm 보폭(현재 정책 `paw-stride-v1`).
+- **발전 과정:** 미끄러짐 → 스크립트 보행 실패 → 빠른 동적 걸음 → 모터 모델과 6 mm 카펫 → 각도 지정 회전 → 좌우 흔들림 ±4.7°에서 ±1.8°로 감소 → 실제 곰 발바닥 모양으로 교체 → 고른 93 mm 보폭(`paw-stride-v1`) → 실물 제작 오차를 넣은 미세조정(현재 정책 `paw-stride-v2`).
 - **인사 동작:** 팔과 머리는 스크립트로, 균형은 웅크리기 정책이 잡습니다. 손 흔들기, 경례, 인사, 까꿍 등.
 - **아직 안 되는 것:** 넘어진 뒤 일어서기는 모든 시도가 실패했습니다.
 - **직접 사용한 오픈소스:** Isaac Lab, RSL-RL, Rhoban BAM, Placo. **참고한 연구:** BD-X, Learning to Walk in Minutes, DeepMimic, Open Duck Mini, Microduck. Olaf는 읽었지만 아직 적용하지 않았습니다.

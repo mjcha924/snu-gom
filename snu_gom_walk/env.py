@@ -12,7 +12,7 @@ from isaaclab.envs import DirectRLEnv, DirectRLEnvCfg
 from isaaclab.scene import InteractiveSceneCfg
 from isaaclab.sensors import ContactSensor, ContactSensorCfg
 from isaaclab.utils import configclass
-from isaaclab.utils.math import quat_apply, quat_apply_inverse
+from isaaclab.utils.math import quat_apply, quat_apply_inverse, quat_from_angle_axis
 
 from .model import ALL_JOINTS, ARM_JOINTS, FOOT_LINKS, LEG_JOINTS, ROOT, URDF, arm_forward_signs, audit_model, stance_configuration
 from .arm_swing import arm_swing_targets, effective_amplitude
@@ -225,6 +225,43 @@ class GomEnvCfg(DirectRLEnvCfg):
     # randomize_disturbances: with randomize, also push the robot and add sensor noise and action delay.
     # False keeps only the physical-parameter randomization (friction, masses, CoM, joints, voltage).
     randomize_disturbances = True
+    # sim2real: with randomize, also the errors a built robot adds on top of the physical randomization: per-joint
+    # zero (calibration) offsets in [-joint_offset_deg, +joint_offset_deg], seen by the policy and by the motor;
+    # IMU mounting tilt up to imu_tilt_deg and gyro bias up to gyro_bias rad/s per axis; a motor-command delay
+    # anywhere in latency_ms at physics resolution (2 ms; replaces the 0-or-20 ms action delay); and per-motor
+    # strength (torque and stall torque) scaled within motor_strength_range. Sampled per robot at reset.
+    # Ranges are estimates, not measurements.
+    sim2real = False
+    # yaw_tolerance: yaw-rate tracking scale (rad/s) in the yaw reward exp(-((rate - command) / tol)^2). At 0.2 a robot
+    # that ignores a 0.2 rad/s walking turn still earns 37% of the term; 0.1 makes it 2%.
+    yaw_tolerance = 0.2
+    joint_offset_deg = 2.0
+    imu_tilt_deg = 2.0
+    gyro_bias = 0.03
+    # imu_filter_gain (sim2real): the policy's gravity comes from a complementary filter, as a hobby IMU estimates its
+    # attitude: gyro-propagated, pulled toward the accelerometer (gravity plus the torso's own acceleration, so each
+    # footstep jolt tilts it) by a per-robot gain per 20 ms step drawn in this range. Low gains lag, high gains shake.
+    # None = exact gravity.
+    imu_filter_gain = None
+    # latency_jitter_ms (sim2real): each control step's commands arrive up to this much later than the robot's
+    # base delay (USB and Python loop timing), never out of order. stale_read_probability: chance per control step
+    # that the policy gets the previous step's sensor readings again (a missed bus read). Per robot, drawn up to
+    # these values.
+    latency_jitter_ms = 0.0
+    stale_read_probability = 0.0
+    # floor_bumps (training only, home scene): static low boxes scattered round the robot's start, the same layout
+    # for every robot, e.g. {"count": 40, "height": [0.001, 0.005], "size": [0.04, 0.25]} (m). "evaluation": True
+    # builds them in evaluation too (scripts/stress_test.py --bumps).
+    floor_bumps = None
+    # walk_turn_weight: reward, while walking, for the gait-averaged yaw rate matching the command at a 0.15 rad/s
+    # scale. The instant yaw term swings with every step and the 0.05 rad/s drift term is flat for a robot that
+    # ignores a 0.25 rad/s turn, so neither pulled a walking robot into a turn.
+    walk_turn_weight = 0.0
+    # drift_wide_weight: reward, while walking, for the gait-averaged sideways speed matching the command at a 3 cm/s
+    # scale. The drift term's lateral scale (drift_lateral_scale, 5 mm/s) gives no pull to a robot crabbing 3 cm/s.
+    drift_wide_weight = 0.0
+    latency_ms = (0.0, 30.0)
+    motor_strength_range = (0.85, 1.1)
     # speed_overrides: {joint_name: rad/s} replacing the provisional 1 rad/s leg speed limit (sim only).
     speed_overrides = None
     # relaxed_termination: end episodes only when a non-foot body touches something, the base drops below
@@ -442,6 +479,7 @@ class GomEnvCfg(DirectRLEnvCfg):
 
 class GomEnv(DirectRLEnv):
     cfg: GomEnvCfg
+    MAX_LATENCY_STEPS = 50  # motor-command delay buffer: 100 ms at 2 ms physics steps
 
     def __init__(self, cfg, render_mode=None, **kwargs):
         positions, height, centers = stance_configuration(cfg.stance_knee, MODEL)
@@ -476,6 +514,7 @@ class GomEnv(DirectRLEnv):
             hardware_limits = configure_hardware_actuators(
                 cfg, MODEL, joints + ARM_JOINTS, cfg.bam_parameters, cfg.bam_voltage, cfg.bam_kp, voltage_range=sag,
                 kp_range=tuple(cfg.bam_kp_range) if cfg.bam_kp_range and sag != (1.0, 1.0) else None,
+                strength_range=tuple(cfg.motor_strength_range) if cfg.sim2real and sag != (1.0, 1.0) else None,
             )
         elif cfg.actuator_model == "bam-xl330-m1":
             from .bam_actuator import configure_bam_actuators
@@ -614,6 +653,30 @@ class GomEnv(DirectRLEnv):
         self.delay_mask = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
         self.push_countdown = torch.zeros(self.num_envs, device=self.device)
         self.since_push = torch.full((self.num_envs,), 1e3, device=self.device)
+        # Robot errors (cfg.sim2real; zero = an ideal robot). Set per robot at reset while randomizing, or directly
+        # by an evaluation script (scripts/stress_test.py).
+        self.env_index = torch.arange(self.num_envs, device=self.device)
+        self.joint_offsets = torch.zeros_like(self.robot.data.default_joint_pos)  # measured - true angle
+        self.imu_quat = torch.zeros(self.num_envs, 4, device=self.device)  # IMU mounting relative to the torso
+        self.imu_quat[:, 0] = 1.0
+        self.gyro_bias = torch.zeros(self.num_envs, 3, device=self.device)
+        self.latency_steps = torch.zeros(self.num_envs, dtype=torch.long, device=self.device)  # physics steps
+        self.sensor_noise = self.randomizing and cfg.randomize_disturbances
+        self.noise_gain = torch.ones(self.num_envs, device=self.device)
+        self.target_history = self.robot.data.default_joint_pos[None].repeat(self.MAX_LATENCY_STEPS, 1, 1)
+        self.physics_count = 0  # physics steps since start; the history slot of step k is k % MAX_LATENCY_STEPS
+        self.applied_count = torch.zeros(self.num_envs, dtype=torch.long, device=self.device)
+        self.history_stale = torch.ones(self.num_envs, dtype=torch.bool, device=self.device)
+        self.jitter_steps = torch.zeros(self.num_envs, dtype=torch.long, device=self.device)  # per robot, largest
+        self.step_jitter = torch.zeros(self.num_envs, dtype=torch.long, device=self.device)  # this control step
+        self.stale_probability = torch.zeros(self.num_envs, device=self.device)
+        self.last_policy_obs = None
+        # IMU attitude filter (imu_filter_gain): estimate in the torso frame, gain per robot (0 = exact gravity).
+        self.imu_gain = torch.zeros(self.num_envs, device=self.device)
+        self.imu_gravity = torch.zeros(self.num_envs, 3, device=self.device)
+        self.imu_gravity[:, 2] = -1.0
+        self.imu_previous_velocity = torch.zeros(self.num_envs, 3, device=self.device)
+        self.imu_fresh = torch.full((self.num_envs,), 2, dtype=torch.long, device=self.device)  # steps on the truth
 
     def _override_paw_mass(self, paw_mass):
         if not 0.005 <= paw_mass <= 0.2:
@@ -661,6 +724,14 @@ class GomEnv(DirectRLEnv):
             from .home import build_home
 
             build_home("/World/envs/env_0/Home", carpet=self.cfg.carpet)
+        bumps = self.cfg.floor_bumps
+        if bumps and (not self.cfg.evaluation or bumps.get("evaluation")):
+            if self.cfg.scene_layout != "home":
+                raise ValueError("floor_bumps needs the home scene")
+            from .home import build_bumps
+
+            built = build_bumps("/World/envs/env_0/Bumps", bumps, seed=self.cfg.seed or 0)
+            print(f"[floor bumps] {built} boxes, the same layout for every robot", flush=True)
         self.scene.clone_environments(copy_from_source=False)
         self.scene.filter_collisions(global_prim_paths=["/World/floor"])
         self.scene.articulations["robot"] = self.robot
@@ -669,7 +740,7 @@ class GomEnv(DirectRLEnv):
         light.func("/World/Light", light)
 
     def _pre_physics_step(self, actions):
-        if self.randomizing and self.cfg.randomize_disturbances:  # one-step (20 ms) action delay, random subset
+        if self.randomizing and self.cfg.randomize_disturbances and not self.cfg.sim2real:  # one-step (20 ms) delay
             delayed = torch.where(self.delay_mask[:, None], self.last_raw_actions, actions)
             self.last_raw_actions = actions.clone()
             actions = delayed
@@ -685,6 +756,8 @@ class GomEnv(DirectRLEnv):
             left, right = self.knee_columns
             desired[:, left] = desired[:, left].clamp_min(self.cfg.knee_min_flex)
             desired[:, right] = desired[:, right].clamp_max(-self.cfg.knee_min_flex)
+        if self.jitter_steps.any():  # this control step's extra command delay
+            self.step_jitter = (torch.rand(self.num_envs, device=self.device) * (self.jitter_steps + 1)).long()
         previous = self.targets[:, self.leg_ids]
         max_change = self.leg_speed_limits * self.step_dt
         self.targets[:, self.leg_ids] = previous + torch.clamp(desired - previous, -max_change, max_change)
@@ -994,7 +1067,19 @@ class GomEnv(DirectRLEnv):
         return torch.lerp(table[index], table[(index + 1) % len(table)], fraction)
 
     def _apply_action(self):
-        self.robot.set_joint_position_target(self.targets)
+        # The motor holds its own (miscalibrated) zero: a target means true angle = target - offset. Commands reach
+        # the motors latency_steps physics steps late.
+        commanded = self.targets - self.joint_offsets
+        if self.history_stale.any():  # just reset (subclasses may set their own start pose): no older commands
+            self.target_history[:, self.history_stale] = commanded[self.history_stale]
+            self.history_stale[:] = False
+        self.physics_count += 1
+        self.target_history[self.physics_count % self.MAX_LATENCY_STEPS] = commanded
+        latency = (self.latency_steps + self.step_jitter).clamp_max(self.MAX_LATENCY_STEPS - 1)
+        # A command, once applied, is never replaced by an older one (the delay can shrink, not run backwards).
+        self.applied_count = torch.maximum(self.applied_count, self.physics_count - latency)
+        slot = torch.remainder(self.applied_count, self.MAX_LATENCY_STEPS)
+        self.robot.set_joint_position_target(self.target_history[slot, self.env_index])
 
     def phase(self):
         phase = self.episode_length_buf * self.step_dt / self.cfg.gait_period + self.phase_offsets
@@ -1020,7 +1105,7 @@ class GomEnv(DirectRLEnv):
         if self.reference_table is not None:
             clock *= (self.episode_length_buf * self.step_dt / 2.0).clamp(0, 1)[:, None]
         clock = torch.where(self.stepping()[:, None], clock, torch.zeros_like(clock))
-        policy = torch.cat([
+        parts = [
             self.robot.data.root_ang_vel_b * 0.25,
             self.robot.data.projected_gravity_b,
             # steer_commands: yaw rate x1 (not x10) so a 0.4 rad/s turn is not a far out-of-range input
@@ -1029,13 +1114,27 @@ class GomEnv(DirectRLEnv):
             self.robot.data.joint_vel[:, self.obs_ids] * 0.25,
             self.actions,
             clock,
-        ], dim=-1)
-        clean = policy
-        if self.randomizing and self.cfg.randomize_disturbances:
+        ]
+        clean = torch.cat(parts, dim=-1)  # the critic sees the true state
+        # What the robot's sensors report: IMU mounted slightly tilted with a gyro bias, joints with zero offsets.
+        parts[0] = (quat_apply_inverse(self.imu_quat, self.robot.data.root_ang_vel_b) + self.gyro_bias) * 0.25
+        parts[1] = quat_apply_inverse(self.imu_quat, self.imu_attitude())
+        parts[3] = parts[3] + self.joint_offsets[:, self.obs_ids]
+        policy = torch.cat(parts, dim=-1)
+        if self.sensor_noise:
             # ang vel (3), gravity (3), commands (3), joint pos (12), joint vel (12), actions (10), clock (2)
             scale = torch.tensor([0.05] * 3 + [0.03] * 3 + [0.0] * 3 + [0.01] * 12 + [0.15] * 12 + [0.0] * 12,
                                  device=self.device)
-            policy = policy + (torch.rand_like(policy) * 2 - 1) * scale
+            policy = policy + (torch.rand_like(policy) * 2 - 1) * scale * self.noise_gain[:, None]
+        if self.stale_probability.any():  # a missed read: the IMU and joint readings of the step before
+            stale = (torch.rand(self.num_envs, device=self.device) < self.stale_probability) & (self.episode_length_buf > 0)
+            if self.last_policy_obs is not None and stale.any():
+                joints = len(self.obs_ids)
+                sensed = torch.zeros(policy.shape[1], dtype=torch.bool, device=self.device)
+                sensed[:6] = True
+                sensed[9:9 + 2 * joints] = True
+                policy = torch.where(stale[:, None] & sensed, self.last_policy_obs, policy)
+            self.last_policy_obs = policy.clone()
         contacts, heights = self.foot_state()
         critic = torch.cat([
             clean, self.robot.data.root_lin_vel_b,
@@ -1043,6 +1142,30 @@ class GomEnv(DirectRLEnv):
             self.robot.data.applied_torque[:, self.leg_ids],
         ], dim=-1)
         return {"policy": policy, "critic": critic}
+
+    def imu_attitude(self):
+        """Gravity in the torso frame as the robot's IMU reports it (exact where imu_gain is 0)."""
+        true = self.robot.data.projected_gravity_b
+        if not (self.imu_gain > 0).any():
+            return true
+        velocity = self.robot.data.root_lin_vel_w
+        fresh = self.imu_fresh > 0  # just reset (the velocity buffer may still hold the old episode's)
+        acceleration = (velocity - self.imu_previous_velocity) / self.step_dt
+        self.imu_previous_velocity = velocity.clone()
+        gravity_w = torch.tensor([0.0, 0.0, -9.81], device=self.device)
+        # The accelerometer feels gravity minus the torso's acceleration; its direction is the gravity estimate.
+        felt = quat_apply_inverse(self.robot.data.root_quat_w, gravity_w - acceleration)
+        felt = felt / felt.norm(dim=-1, keepdim=True).clamp_min(1e-6)
+        rate = self.robot.data.root_ang_vel_b + quat_apply(self.imu_quat, self.gyro_bias)  # what the gyro reports
+        predicted = self.imu_gravity - self.step_dt * torch.cross(rate, self.imu_gravity, dim=-1)
+        predicted = predicted / predicted.norm(dim=-1, keepdim=True)
+        gain = self.imu_gain[:, None]
+        estimate = (1 - gain) * predicted + gain * felt
+        estimate = estimate / estimate.norm(dim=-1, keepdim=True).clamp_min(1e-6)
+        estimate = torch.where(fresh[:, None], true, estimate)  # just reset: start from the truth
+        self.imu_gravity = estimate
+        self.imu_fresh = (self.imu_fresh - 1).clamp_min(0)
+        return torch.where((self.imu_gain > 0)[:, None], estimate, true)
 
     def _get_dones(self):
         height = self.robot.data.root_pos_w[:, 2]
@@ -1089,7 +1212,7 @@ class GomEnv(DirectRLEnv):
         if self.cfg.tracking_tolerance:
             speed_tolerance = self.cfg.tracking_tolerance
         tracking = torch.exp(-((velocity[:, :2] - self.commands[:, :2]) / speed_tolerance).square().sum(dim=-1))
-        yaw = torch.exp(-((angular[:, 2] - self.commands[:, 2]) / 0.2).square())
+        yaw = torch.exp(-((angular[:, 2] - self.commands[:, 2]) / self.cfg.yaw_tolerance).square())
         posture = torch.exp(-gravity[:, :2].square().sum(dim=-1) / 0.08)
         contact_match = (contacts == expected_contacts).float().mean(dim=-1)
         clearance = torch.exp(-((heights - desired_heights) / 0.003).square()).mean(dim=-1)
@@ -1220,6 +1343,13 @@ class GomEnv(DirectRLEnv):
                               + torch.exp(-(drift_error[:, 1] / 0.05).square()))
             if self.cfg.drift_gated:
                 terms["drift"] = terms["drift"] * torch.exp(-((velocity[:, 0] - self.commands[:, 0]) / 0.05).square())
+            walking = (self.commands[:, 0] > 0.005) & ~self.turn_mode
+            if self.cfg.drift_wide_weight > 0:
+                terms["drift_wide"] = (self.cfg.drift_wide_weight * torch.exp(-(drift_error[:, 0] / 0.03).square())
+                                       * walking.float())
+            if self.cfg.walk_turn_weight > 0:
+                terms["walk_turn"] = (self.cfg.walk_turn_weight * torch.exp(-(drift_error[:, 1] / 0.15).square())
+                                      * walking.float())
         if self.cfg.style_table is not None:
             table = torch.as_tensor(self.cfg.style_table, device=self.device, dtype=torch.float32)
             index = (self.phase() * len(table)).long().clamp(0, len(table) - 1)
@@ -1251,6 +1381,29 @@ class GomEnv(DirectRLEnv):
         self.extras["log"]["Metrics/alternating_touchdowns"] = alternating.float().mean()
         return reward
 
+    def draw_robot_errors(self, ids):
+        """sim2real: a new set of build errors for these robots (see GomEnvCfg.sim2real)."""
+        cfg, count = self.cfg, len(ids)
+        rand = lambda *shape: torch.rand(*shape, device=self.device)
+        self.joint_offsets[ids] = (rand(count, self.joint_offsets.shape[1]) * 2 - 1) * math.radians(cfg.joint_offset_deg)
+        tilt = rand(count) * math.radians(cfg.imu_tilt_deg)
+        direction = rand(count) * 2 * math.pi
+        axis = torch.stack((direction.cos(), direction.sin(), torch.zeros_like(direction)), dim=-1)
+        self.imu_quat[ids] = quat_from_angle_axis(tilt, axis)
+        self.gyro_bias[ids] = (rand(count, 3) * 2 - 1) * cfg.gyro_bias
+        low, high = (round(ms / (1000 * self.physics_dt)) for ms in cfg.latency_ms)
+        if not 0 <= low <= high < self.MAX_LATENCY_STEPS:
+            raise ValueError(f"latency_ms must be within 0-{(self.MAX_LATENCY_STEPS - 1) * 1000 * self.physics_dt:g} ms")
+        self.latency_steps[ids] = torch.randint(low, high + 1, (count,), device=self.device)
+        jitter = round(cfg.latency_jitter_ms / (1000 * self.physics_dt))
+        self.jitter_steps[ids] = torch.randint(0, jitter + 1, (count,), device=self.device)
+        self.stale_probability[ids] = rand(count) * cfg.stale_read_probability
+        if cfg.imu_filter_gain is not None:
+            low, high = cfg.imu_filter_gain
+            if not 0 < low <= high <= 1:
+                raise ValueError("imu_filter_gain must be within (0, 1]")
+            self.imu_gain[ids] = low + (high - low) * rand(count)
+
     def _reset_idx(self, env_ids):
         if env_ids is None:
             env_ids = self.robot._ALL_INDICES
@@ -1264,9 +1417,15 @@ class GomEnv(DirectRLEnv):
         root[:, :3] += self.scene.env_origins[env_ids]
         self.robot.write_root_pose_to_sim(root[:, :7], env_ids)
         self.robot.write_root_velocity_to_sim(root[:, 7:], env_ids)
-        self.robot.write_joint_state_to_sim(positions, velocities, env_ids=env_ids)
+        if self.randomizing and self.cfg.sim2real:
+            self.draw_robot_errors(env_ids)
+        true_positions = positions - self.joint_offsets[env_ids]  # the motors hold the targets in their own frame
+        self.robot.write_joint_state_to_sim(true_positions, velocities, env_ids=env_ids)
         self.targets[env_ids] = positions
-        self.robot.set_joint_position_target(positions, env_ids=env_ids)
+        self.history_stale[env_ids] = True
+        self.step_jitter[env_ids] = 0
+        self.imu_fresh[env_ids] = 2
+        self.robot.set_joint_position_target(true_positions, env_ids=env_ids)
         self.actions[env_ids] = 0
         self.previous_actions[env_ids] = 0
         self.commands[env_ids] = 0

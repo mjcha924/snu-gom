@@ -27,7 +27,12 @@ def main():
     from isaaclab.app import AppLauncher
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("--task", choices=["stand", "walk", "getup", "crouch"], default="walk")
+    parser.add_argument("--task", choices=["stand", "walk", "getup", "crouch", "sitstand", "fall"], default="walk")
+    parser.add_argument("--floor-starts", action="store_true", help="sitstand: also start lying on the back, belly and sides (staged)")
+    parser.add_argument("--fall-weights", type=json.loads, help='fall: reward weights as JSON, e.g. {"head_touch": 3, "motor_torque": 2}')
+    parser.add_argument("--sit-mode", choices=["both", "sit", "stand"], default="both",
+                        help="sitstand: one policy for both commands, or a sit-down-only / stand-up-only policy")
+    parser.add_argument("--penalty-start", type=int, default=500, help="sitstand: iteration where action-rate/torque penalties start ramping in")
     parser.add_argument("--crouch-max-drop", type=float, default=0.06, help="crouch: deepest commanded body drop in metres")
     parser.add_argument("--getup-curriculum", action="store_true", help="getup: reverse curriculum from mid-fall tilts to lying")
     parser.add_argument("--getup-advance", type=float, default=0.5, help="getup curriculum: success rate needed to raise the tilt level")
@@ -84,6 +89,24 @@ def main():
     parser.add_argument("--carpet-thickness", type=float, default=0.006, help="rug thickness (m) = the step at its edge")
     parser.add_argument("--randomize-physics-only", action="store_true", help="with --randomize: no pushes, sensor noise or action delay")
     parser.add_argument("--randomize", action="store_true", help="domain randomization (friction, torso mass/CoM, gains, joints, pushes, noise, delay)")
+    parser.add_argument("--sim2real", action="store_true",
+                        help="with --randomize: also joint zero offsets, IMU tilt and gyro bias, 0-30 ms motor delay, motor strength")
+    parser.add_argument("--yaw-tolerance", type=float, default=0.2, help="yaw-rate tracking scale in the yaw reward (rad/s)")
+    parser.add_argument("--joint-offset-deg", type=float, default=2.0, help="--sim2real: largest joint zero offset (deg)")
+    parser.add_argument("--imu-tilt-deg", type=float, default=2.0, help="--sim2real: largest IMU mounting tilt (deg)")
+    parser.add_argument("--gyro-bias", type=float, default=0.03, help="--sim2real: largest gyro bias per axis (rad/s)")
+    parser.add_argument("--latency-ms", type=float, nargs=2, default=[0.0, 30.0], metavar=("LOW", "HIGH"),
+                        help="--sim2real: motor-command delay range (ms, 2 ms steps)")
+    parser.add_argument("--motor-strength", type=float, nargs=2, default=[0.85, 1.1], metavar=("LOW", "HIGH"),
+                        help="--sim2real: per-motor torque factor range (hardware actuator model)")
+    parser.add_argument("--imu-filter-gain", type=float, nargs=2, metavar=("LOW", "HIGH"),
+                        help="--sim2real: policy gravity from a complementary filter, per-robot gain per 20 ms step")
+    parser.add_argument("--latency-jitter-ms", type=float, default=0.0, help="--sim2real: extra per-step command delay, up to (ms)")
+    parser.add_argument("--stale-reads", type=float, default=0.0, help="--sim2real: chance per step of repeating the last sensor read")
+    parser.add_argument("--floor-bumps", type=float, nargs="?", const=5.0, metavar="MAX_MM",
+                        help="home scene: 40 low boxes (1 mm to MAX_MM, default 5 mm high) round the start")
+    parser.add_argument("--drift-wide-weight", type=float, default=0.0, help="reward gait-averaged sideways speed while walking (3 cm/s scale)")
+    parser.add_argument("--walk-turn-weight", type=float, default=0.0, help="reward gait-averaged yaw rate while walking (0.15 rad/s scale)")
     parser.add_argument("--neck-roll", action="store_true", help="sim-only neck roll motor (with --head-stabilization it levels the head)")
     parser.add_argument("--heading-hold", action="store_true", help="yaw-rate command from heading error (stops veering)")
     parser.add_argument("--heading-gain", type=float, default=1.5)
@@ -156,6 +179,8 @@ def main():
         parser.error("Init std must be positive; entropy and saturation weights nonnegative")
     if args.xc330_effort is not None and not 0 < args.xc330_effort <= 1.0:
         parser.error("XC330 effort must be in (0, 1] N·m")
+    if args.sim2real and not (args.randomize and not args.randomize_physics_only and args.actuator_model == "hardware"):
+        parser.error("--sim2real needs --randomize (with disturbances) and --actuator-model hardware")
     if args.init_from and args.checkpoint:
         parser.error("Use --checkpoint to resume the same experiment or --init-from to start a new one, not both")
     args.headless = True
@@ -227,6 +252,19 @@ def main():
         cfg.push_walk_max = args.push_walk_max
         cfg.randomize = args.randomize
         cfg.randomize_disturbances = not args.randomize_physics_only
+        cfg.yaw_tolerance = args.yaw_tolerance
+        if args.sim2real:
+            cfg.sim2real, cfg.joint_offset_deg, cfg.imu_tilt_deg = True, args.joint_offset_deg, args.imu_tilt_deg
+            cfg.gyro_bias, cfg.latency_ms, cfg.motor_strength_range = args.gyro_bias, tuple(args.latency_ms), tuple(args.motor_strength)
+            cfg.imu_filter_gain = tuple(args.imu_filter_gain) if args.imu_filter_gain else None
+            cfg.latency_jitter_ms, cfg.stale_read_probability = args.latency_jitter_ms, args.stale_reads
+        elif args.imu_filter_gain or args.latency_jitter_ms or args.stale_reads:
+            parser.error("--imu-filter-gain, --latency-jitter-ms and --stale-reads need --sim2real")
+        if args.floor_bumps is not None:
+            if args.scene != "home" or not 1.0 < args.floor_bumps <= 20.0:
+                parser.error("--floor-bumps needs --scene home and a height of 1-20 mm")
+            cfg.floor_bumps = {"count": 40, "height": [0.001, args.floor_bumps / 1000], "size": [0.04, 0.25], "mirror": True}
+        cfg.walk_turn_weight, cfg.drift_wide_weight = args.walk_turn_weight, args.drift_wide_weight
         if args.carpet:
             cfg.carpet = {"thickness": args.carpet_thickness, "static_friction": 1.0, "dynamic_friction": 0.9,
                           "compliant_stiffness": 1.0e4, "compliant_damping": 150.0,
@@ -339,9 +377,32 @@ def main():
             settings.update(getup_strong=args.getup_strong, getup_curriculum=args.getup_curriculum, getup_advance=args.getup_advance, episode_length_s=6.0)
         if args.task == "crouch":
             settings.update(crouch_max_drop=args.crouch_max_drop, episode_length_s=12.0)
+        if args.task == "fall":
+            settings.update(episode_length_s=3.0, skill_actions="full_pitch")
+            if args.fall_weights:
+                settings["fall_weights"] = args.fall_weights
+        if args.task == "sitstand":
+            settings.update(floor_starts=args.floor_starts, penalty_start=args.penalty_start, episode_length_s=12.0,
+                            skill_actions="full_pitch", sit_mode=args.sit_mode)
         if cfg.randomize:
             settings["randomize"] = True
             settings["randomize_disturbances"] = cfg.randomize_disturbances
+        if cfg.yaw_tolerance != 0.2:
+            settings["yaw_tolerance"] = cfg.yaw_tolerance
+        if cfg.sim2real:
+            settings.update(sim2real=True, joint_offset_deg=cfg.joint_offset_deg, imu_tilt_deg=cfg.imu_tilt_deg,
+                            gyro_bias=cfg.gyro_bias, latency_ms=list(cfg.latency_ms),
+                            motor_strength_range=list(cfg.motor_strength_range))
+            if cfg.imu_filter_gain is not None:
+                settings["imu_filter_gain"] = list(cfg.imu_filter_gain)
+            if cfg.latency_jitter_ms or cfg.stale_read_probability:
+                settings.update(latency_jitter_ms=cfg.latency_jitter_ms, stale_read_probability=cfg.stale_read_probability)
+        if cfg.floor_bumps:
+            settings["floor_bumps"] = cfg.floor_bumps
+        if cfg.walk_turn_weight:
+            settings["walk_turn_weight"] = cfg.walk_turn_weight
+        if cfg.drift_wide_weight:
+            settings["drift_wide_weight"] = cfg.drift_wide_weight
         if cfg.carpet:
             settings["carpet"] = cfg.carpet
         if cfg.speed_overrides:
@@ -400,7 +461,7 @@ def main():
             "versions": {name: importlib.metadata.version(name) for name in ["isaacsim", "isaaclab", "rsl-rl-lib", "torch"]},
         }
         (run_dir / "config.json").write_text(json.dumps(manifest, indent=2) + "\n")
-        for directory in ["snu_gom_walk", "scripts"]:
+        for directory in ["snu_gom_walk", "scripts", "skills"]:
             shutil.copytree(ROOT / directory, run_dir / "source" / directory, ignore=shutil.ignore_patterns("__pycache__"))
         configure_asset_cache(cfg, MODEL)
         if args.task == "getup":
@@ -411,6 +472,22 @@ def main():
             cfg.getup_advance = args.getup_advance
             cfg.episode_length_s = 6.0
             env = GomGetupEnv(cfg)
+        elif args.task == "sitstand":
+            from skills.sitstand import GomSitStandEnv
+
+            cfg.floor_starts = args.floor_starts
+            cfg.penalty_start = args.penalty_start
+            cfg.sit_mode = args.sit_mode
+            cfg.skill_actions = "full_pitch"
+            cfg.episode_length_s = 12.0
+            env = GomSitStandEnv(cfg)
+        elif args.task == "fall":
+            from skills.fall import GomFallEnv
+
+            cfg.episode_length_s = 3.0
+            cfg.fall_weights = args.fall_weights
+            cfg.skill_actions = "full_pitch"
+            env = GomFallEnv(cfg)
         elif args.task == "crouch":
             from snu_gom_walk.crouch import GomCrouchEnv
 

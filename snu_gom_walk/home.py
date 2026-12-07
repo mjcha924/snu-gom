@@ -46,3 +46,38 @@ def build_home(path, carpet=None):
         visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(0.55, 0.22, 0.18), roughness=1.0),
     )
     rug.func(f"{path}/carpet", rug, translation=(start + length / 2, 0.0, thickness / 2))
+
+
+def build_bumps(path, bumps, seed=0):
+    """Low static boxes on the floor round the robot's start (GomEnvCfg.floor_bumps), path/bump_<k>. Built in the
+    source environment and cloned like the rest of the home scene, so every robot has the same layout (its commands
+    send it over different parts of it). Per-robot layouts as global colliders broke GPU PhysX at 1024 robots
+    (it paired every bump with every robot: 17M broadphase pairs, then out of memory)."""
+    import math
+
+    import numpy as np
+
+    rng = np.random.default_rng(seed)
+    count = int(bumps.get("count", 24))
+    low_h, high_h = bumps.get("height", (0.001, 0.005))
+    low_s, high_s = bumps.get("size", (0.04, 0.25))
+    mirror = bumps.get("mirror", False)  # each bump also at -y: no left/right bias to learn from the layout
+    layout = []
+    while len(layout) < count:
+        x, y = rng.uniform(-1.0, 2.5), rng.uniform(-1.3, 1.3)
+        if x * x + y * y < 0.3 ** 2:  # keep the start clear
+            continue
+        length, width = rng.uniform(low_s, high_s, 2)
+        height, yaw = rng.uniform(low_h, high_h), rng.uniform(0, math.pi)
+        layout.append((x, y, length, width, height, yaw))
+        if mirror:
+            layout.append((x, -y, length, width, height, -yaw))
+    for placed, (x, y, length, width, height, yaw) in enumerate(layout[:count]):
+        box = sim_utils.CuboidCfg(
+            size=(float(length), float(width), float(height) + 0.001),  # 1 mm sunk into the floor
+            collision_props=sim_utils.CollisionPropertiesCfg(contact_offset=0.001, rest_offset=0.0),
+            visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(0.42, 0.40, 0.36), roughness=0.9),
+        )
+        box.func(f"{path}/bump_{placed}", box, translation=(float(x), float(y), (float(height) - 0.001) / 2),
+                 orientation=(math.cos(yaw / 2), 0.0, 0.0, math.sin(yaw / 2)))
+    return min(len(layout), count)

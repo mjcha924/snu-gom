@@ -1,0 +1,225 @@
+{
+ "spec_version": 1,
+ "policy": "paw-fall-v1",
+ "task": "fall",
+ "robot_model": "v2_direct_paw",
+ "model_hash": "367a3824b76decd3",
+ "control_dt": 0.02,
+ "default_pose": {
+  "left_hip_yaw_joint": 0.0,
+  "left_hip_roll_joint": 0.0,
+  "left_hip_pitch_joint": 0.15,
+  "left_knee_pitch_joint": 0.3,
+  "left_ankle_pitch_joint": -0.15,
+  "right_hip_yaw_joint": 0.0,
+  "right_hip_roll_joint": 0.0,
+  "right_hip_pitch_joint": 0.15,
+  "right_knee_pitch_joint": -0.3,
+  "right_ankle_pitch_joint": -0.15,
+  "neck_yaw_joint": 0.0,
+  "neck_pitch_joint": 0.0,
+  "left_shoulder_joint": 0.0,
+  "right_shoulder_joint": 0.0
+ },
+ "limits": {
+  "neck_yaw_joint": [
+   -1.53989000149,
+   1.60170999993
+  ],
+  "neck_pitch_joint": [
+   -0.539999006261,
+   0.507198998721
+  ],
+  "right_hip_yaw_joint": [
+   -0.523598775598,
+   0.523598775598
+  ],
+  "right_hip_roll_joint": [
+   -0.349065850399,
+   0.349065850399
+  ],
+  "right_hip_pitch_joint": [
+   -0.436332312999,
+   1.74532925199
+  ],
+  "right_knee_pitch_joint": [
+   -2.00712863979,
+   1.0471975512
+  ],
+  "right_ankle_pitch_joint": [
+   -0.785398163397,
+   0.785398163397
+  ],
+  "left_hip_yaw_joint": [
+   -0.523598775598,
+   0.523598775598
+  ],
+  "left_hip_roll_joint": [
+   -0.349065850399,
+   0.349065850399
+  ],
+  "left_hip_pitch_joint": [
+   -0.436332312999,
+   1.74532925199
+  ],
+  "left_knee_pitch_joint": [
+   -1.0471975512,
+   2.00712863979
+  ],
+  "left_ankle_pitch_joint": [
+   -0.785398163397,
+   0.785398163397
+  ],
+  "left_shoulder_joint": [
+   -1.0471975512,
+   1.0471975512
+  ],
+  "right_shoulder_joint": [
+   -1.0471975512,
+   1.0471975512
+  ]
+ },
+ "motors": {
+  "position_p_gain": 3200.0,
+  "position_p_gain_trained_range": [
+   2400.0,
+   4000.0
+  ],
+  "supply_voltage": 5.0,
+  "xc330_joints": [
+   "left_hip_pitch_joint",
+   "left_knee_pitch_joint",
+   "right_hip_pitch_joint",
+   "right_knee_pitch_joint"
+  ],
+  "note": "Dynamixel position mode, firmware P gain as trained, I and D gain 0 (the simulated motor model)"
+ },
+ "observation": [
+  {
+   "kind": "ang_vel",
+   "scale": 0.25
+  },
+  {
+   "kind": "gravity"
+  },
+  {
+   "kind": "sit_command"
+  },
+  {
+   "kind": "joint_pos",
+   "joints": [
+    "left_hip_yaw_joint",
+    "left_hip_roll_joint",
+    "left_hip_pitch_joint",
+    "left_knee_pitch_joint",
+    "left_ankle_pitch_joint",
+    "right_hip_yaw_joint",
+    "right_hip_roll_joint",
+    "right_hip_pitch_joint",
+    "right_knee_pitch_joint",
+    "right_ankle_pitch_joint",
+    "neck_yaw_joint",
+    "neck_pitch_joint",
+    "left_shoulder_joint",
+    "right_shoulder_joint"
+   ]
+  },
+  {
+   "kind": "joint_vel",
+   "joints": [
+    "left_hip_yaw_joint",
+    "left_hip_roll_joint",
+    "left_hip_pitch_joint",
+    "left_knee_pitch_joint",
+    "left_ankle_pitch_joint",
+    "right_hip_yaw_joint",
+    "right_hip_roll_joint",
+    "right_hip_pitch_joint",
+    "right_knee_pitch_joint",
+    "right_ankle_pitch_joint",
+    "neck_yaw_joint",
+    "neck_pitch_joint",
+    "left_shoulder_joint",
+    "right_shoulder_joint"
+   ],
+   "scale": 0.25
+  },
+  {
+   "kind": "last_action"
+  }
+ ],
+ "action": {
+  "kind": "split_scale",
+  "joints": [
+   "left_hip_yaw_joint",
+   "left_hip_roll_joint",
+   "left_hip_pitch_joint",
+   "left_knee_pitch_joint",
+   "left_ankle_pitch_joint",
+   "right_hip_yaw_joint",
+   "right_hip_roll_joint",
+   "right_hip_pitch_joint",
+   "right_knee_pitch_joint",
+   "right_ankle_pitch_joint",
+   "neck_yaw_joint",
+   "neck_pitch_joint",
+   "left_shoulder_joint",
+   "right_shoulder_joint"
+  ],
+  "scale_up": [
+   0.3,
+   0.35,
+   1.2,
+   1.2,
+   0.8,
+   0.3,
+   0.35,
+   1.2,
+   1.2,
+   0.8,
+   0.6,
+   0.5,
+   1.0,
+   1.0
+  ],
+  "scale_down": [
+   0.3,
+   0.35,
+   1.2,
+   1.2,
+   0.8,
+   0.3,
+   0.35,
+   1.2,
+   1.2,
+   0.8,
+   0.6,
+   0.5,
+   1.0,
+   1.0
+  ],
+  "filter": null,
+  "speed_limits": [
+   6.0,
+   6.0,
+   4.5,
+   4.5,
+   6.0,
+   6.0,
+   6.0,
+   4.5,
+   4.5,
+   6.0,
+   6.0,
+   6.0,
+   6.0,
+   6.0
+  ],
+  "knee_min_flex": {
+   "left_knee_pitch_joint": 0.0,
+   "right_knee_pitch_joint": -0.0
+  }
+ },
+ "sit_command": 0.0,
+ "episode_s": 3.0
+}

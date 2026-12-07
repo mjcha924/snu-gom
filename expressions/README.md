@@ -12,6 +12,9 @@ policy (`policies/paw-crouch-v1`) balances the legs. Robot model: `v2_direct_paw
 | `peekaboo` | Crouches 48 mm behind its arms, peeks both ways, pops up | 256/256 |
 | `curious` | Lowers 20 mm, looks both ways, double nod | 256/256 |
 | `wave_high`, `salute_high` | Arm to 110 deg, hand about 35 mm above the shoulder, chin up; **bare printed arm only** | 256/256, 255/256 |
+| `nod_yes` | Three nods and a small happy dip | 256/256 |
+| `shake_no` | Head shakes ±25 deg, arms a little forward | 256/256 |
+| `look_around` | Looks 50 deg left, 50 deg right, then up 25 deg at a standing person | 256/256 |
 
 Every motion also finished 64/64 in nominal physics. Walk, stop, greet, walk on with `paw-stride-v1` (wave, bow and peekaboo tested):
 64/64 nominal, 251/256 randomized. All five falls are 1.0-1.4 s after the handover from walking to crouching. Switching directly did

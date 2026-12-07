@@ -33,7 +33,8 @@ class ExpressionMotionTest(unittest.TestCase):
                 rate = np.abs(np.diff(curve, axis=0)) / 0.02
                 arm = BARE_ARM if name in NEEDS_BARE_ARM else SHELL_SAFE_ARM
                 self.assertLessEqual(np.abs(curve[:, :2]).max(), arm + 1e-9)
-                self.assertLessEqual(np.abs(curve[:, 2:4]).max(), 28.0)
+                self.assertLessEqual(np.abs(curve[:, 2]).max(), 60.0)  # yaw: neck allows +-88, balance checked to 60 in simulation
+                self.assertLessEqual(np.abs(curve[:, 3]).max(), 28.0)  # pitch: neck limit about +-29
                 self.assertGreaterEqual(curve[:, 4].min(), -1e-9)
                 self.assertLessEqual(curve[:, 4].max(), 50.0)
                 self.assertLessEqual(rate[:, :2].max(), MAX_ARM_RATE)
