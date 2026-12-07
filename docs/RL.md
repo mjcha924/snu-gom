@@ -4,9 +4,9 @@
 
 **Everything here is simulation only.** No policy has run on a real robot. / **모두 시뮬레이션 결과**이며 실물에서 실행한 정책은 없습니다.
 
-![The current walk: straight, turn right 90°, straight, turn left 45°, walk while turning, stop](media/paw-route.gif)
+![The current walk: straight, turn right 90°, straight, turn left 45°, walk while turning, stop](media/paw-stride-v2-route.gif)
 
-*Walk policy `paw-stride-v1` (the current walk, `paw-stride-v2`, is its sim-to-real fine-tune) on `v2_direct_paw`, the robot on its curved paws. Recorded Isaac Sim 5.1 physics, replayed in Isaac Sim 6.2. The head shell is for display.*
+*Current walk (`paw-stride-v2`) on `v2_direct_paw`, the robot on its curved paws. Recorded Isaac Sim 5.1 physics, replayed in Isaac Sim 6.2. The head shell is for display.*
 
 **Contents:** [The policy](#the-policy) · [What it is rewarded for](#what-it-is-rewarded-for) · [Making the simulation harder](#making-the-simulation-harder) · [Progression](#progression) · [What did not work](#what-did-not-work) · [Papers and open source](#papers-and-open-source) · [Next](#next) · [한국어 요약](#한국어-요약)
 

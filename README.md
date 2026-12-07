@@ -4,7 +4,7 @@
 
 **A 44 cm bear robot that walks, greets people and interacts at home.**
 
-<img src="docs/media/paw-walk.gif" alt="SNU GOM walking on its curved paws in simulation" width="600">
+<img src="docs/media/paw-stride-v2-walk.gif" alt="SNU GOM walking on its curved paws in simulation" width="600">
 
 [How it learned to walk](docs/RL.md) · [Experiments](docs/experiments/README.md) · [Greeting motions](expressions/README.md) · [Setup and training](HEADLESS_TRAINING.md)
 
@@ -15,7 +15,7 @@
 <table>
 <tr>
 <td width="50%"><img src="docs/media/greetings.gif" alt="Bow, peekaboo, happy bounce and high wave"></td>
-<td width="50%"><img src="docs/media/paw-route.gif" alt="Walking a route with turns"></td>
+<td width="50%"><img src="docs/media/paw-stride-v2-route.gif" alt="Walking a route with turns"></td>
 </tr>
 <tr>
 <td align="center">Greetings: bow, peekaboo, happy bounce, wave</td>
