@@ -3,7 +3,7 @@
 Runs the policy in the same Isaac Lab environment it was trained in (evaluation settings, no randomization), one robot,
 and saves every control step to deploy/replays/<scenario>.npz. Then compares the runtime against it.
 
-    python deploy/check_replay.py --scenario walk          # paw-stride-v1: walk, turn 90 deg, walk while turning, stop
+    python deploy/check_replay.py --scenario walk          # paw-stride-v2: walk, turn 90 deg, walk while turning, stop
     python deploy/check_replay.py --scenario all
 
 SNU_GOM_MODEL=v2_direct_paw; sitdown and fall also need SNU_GOM_SHELL (the private shell collision files).
@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from runtime import close_app, configure_asset_cache, configure_runtime  # noqa: E402
 
 SCENARIOS = {
-    "walk": {"policy": "paw-stride-v1", "seconds": 12.0,
+    "walk": {"policy": "paw-stride-v2", "seconds": 12.0,
              "schedule": [[0.0, 0.17, None], [3.0, 0.0, "turn:90"], [7.5, 0.12, 0.3], [10.5, 0.0, 0.0]]},
     "crouch": {"policy": "paw-crouch-v1", "seconds": 7.0, "schedule": [[1.0, 0.06], [5.0, 0.0]]},
     "sitdown": {"policy": "paw-sitdown-v1", "seconds": 4.0, "schedule": [[0, 1]]},

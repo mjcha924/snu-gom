@@ -23,7 +23,7 @@ from .bundle import Bundle
 from .scripted import Expressions, turn_command_for
 from .skills import BodySkill, GaitSkill, Shared
 
-ROLES = {"walk": "paw-stride-v1", "crouch": "paw-crouch-v1", "sit": "paw-sitdown-v1", "fall": "paw-fall-v1"}
+ROLES = {"walk": "paw-stride-v2", "crouch": "paw-crouch-v1", "sit": "paw-sitdown-v1", "fall": "paw-fall-v1"}
 
 
 @dataclass

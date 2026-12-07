@@ -27,21 +27,21 @@
 
 <a id="english"></a>
 
-## Status (4 December 2026)
+## Status (7 December 2026)
 
 Everything below is **simulation only**. No policy has run on a real robot.
 
 | Skill | Status |
 | --- | --- |
-| Walk and stop | Works: 0.17 m/s, even 93 mm strides (46 / 43 mm steps), ±3.0° side-to-side roll, 10/10 straight walks of 13 s |
-| Turn | Works: by an angle (45 / 90 / −90° gave 43.7 / 86.1 / −86.2°) or at a set rate with a [correction table](controls/turn_rate.py) |
-| Pushes | Walking: survives sudden sideways speed changes of 0.3–0.6 m/s depending on the moment in the step. Standing: 0.5–0.6 m/s |
+| Walk and stop | Works: 0.18 m/s, 100 mm strides, ±5.1° side-to-side roll, 10/10 straight walks of 13 s (drifts about 3 cm/s sideways). Trained with the errors a hand-built robot adds ([sim-to-real report](docs/experiments/sim2real-walk.md)) |
+| Turn | Works: by an angle (45 / 90 / −90° gave 44.7 / 90.0 / −88.4°), in place at a set rate with a [correction table](controls/turn_rate_stride_v2.py), and while walking (14°/s gave 11–12°/s) |
+| Pushes | Walking: a sudden 0.3 m/s speed change in any direction: 16/16 stay up; 0.5 m/s: 12/16. Standing: 0.5–0.6 m/s |
 | Crouch | Works: down to 53 mm lower, separate policy. Switching from walking and back: 64/64, 62/64 with randomized physics |
 | Greetings | Works: wave, salute, bow, peekaboo, happy bounce, curious look; arms and head scripted, crouch policy balances ([details](expressions/README.md)) |
 | Get up from the floor | Does not work; paused until there is a model of the outer shell |
 | Real robot | Not tried. The [robot runtime](deploy/README.md) reproduces the training environment step by step; the motor interface waits for the board choice |
 
-Details: [curved-paw walking report](docs/experiments/curved-paw-walking.md) · [current walk policy](policies/paw-stride-v1/README.md) · [policy and progression](docs/RL.md)
+Details: [curved-paw walking report](docs/experiments/curved-paw-walking.md) · [current walk policy](policies/paw-stride-v2/README.md) · [policy and progression](docs/RL.md)
 
 ## The robot
 
@@ -72,7 +72,8 @@ set the motor P gain to about 3200 and D to 0 to match the simulation.
 
 | Policy | What it does |
 | --- | --- |
-| [`paw-stride-v1`](policies/paw-stride-v1/README.md) | **Current walk.** Walks, stops and turns |
+| [`paw-stride-v2`](policies/paw-stride-v2/README.md) | **Current walk.** Walks, stops and turns; trained with build errors (delay, joint zeros, IMU) |
+| [`paw-stride-v1`](policies/paw-stride-v1/README.md) | Previous walk: smoother (±3.0° roll), less tolerant of build errors. Kept as a fallback |
 | [`paw-crouch-v1`](policies/paw-walk-v1/README.md) | Crouch and stand; also balances the greeting motions |
 | [`paw-walk-v1`, `paw-walk-fast-v1`](policies/paw-walk-v1/README.md) | Earlier curved-paw walks (shorter, uneven steps) |
 | [`cadence-walk-v1`](policies/cadence-walk-v1/README.md) and older | Flat-foot and earlier robots, kept for comparison |
@@ -88,7 +89,7 @@ All meshes are included. Follow [HEADLESS_TRAINING.md](HEADLESS_TRAINING.md) to 
 
 ```bash
 export SNU_GOM_MODEL=v2_direct_paw
-python scripts/play.py --checkpoint policies/paw-stride-v1/model.pt --seconds 13 --episodes 10 --headless
+python scripts/play.py --checkpoint policies/paw-stride-v2/model.pt --seconds 13 --episodes 10 --headless
 python scripts/express.py --motion bow --crouch policies/paw-crouch-v1/model.pt --out reports/express/bow
 ```
 
@@ -113,15 +114,15 @@ python scripts/express.py --motion bow --crouch policies/paw-crouch-v1/model.pt 
 
 <a id="한국어"></a>
 
-## 현재 상태 (2026-12-04)
+## 현재 상태 (2026-12-07)
 
 아래는 모두 **시뮬레이션 결과**이며, 실물 로봇에서 실행한 정책은 없습니다.
 
 | 기능 | 상태 |
 | --- | --- |
-| 걷기·정지 | 가능: 0.17 m/s, 고른 93 mm 보폭(왼발 46 / 오른발 43 mm), 좌우 흔들림 ±3.0°, 13초 직진 10/10 성공 |
-| 회전 | 가능: 각도 지정(45 / 90 / −90° 명령에 43.7 / 86.1 / −86.2°), [보정표](controls/turn_rate.py)로 속도 지정 회전 |
-| 밀기 | 걷는 중 걸음 타이밍에 따라 0.3–0.6 m/s, 서 있을 때 0.5–0.6 m/s까지 버팀 |
+| 걷기·정지 | 가능: 0.18 m/s, 100 mm 보폭, 좌우 흔들림 ±5.1°, 13초 직진 10/10 성공(옆으로 초당 약 3 cm 밀림). 실물 제작 오차를 넣어 학습 ([보고서](docs/experiments/sim2real-walk.md)) |
+| 회전 | 가능: 각도 지정(45 / 90 / −90° 명령에 44.7 / 90.0 / −88.4°), [보정표](controls/turn_rate_stride_v2.py)로 속도 지정 제자리 회전, 걸으면서 회전(14°/s 명령에 11–12°/s) |
+| 밀기 | 걷는 중 아무 방향 0.3 m/s 충격에 16/16, 0.5 m/s에 12/16 버팀. 서 있을 때 0.5–0.6 m/s |
 | 웅크리기 | 가능: 최대 53 mm까지 낮춤(별도 정책). 걷기와 전환 64/64, 무작위 물리 62/64 |
 | 인사 동작 | 가능: 손 흔들기, 경례, 인사(절), 까꿍, 신나서 통통 튀기, 갸웃거리기 ([설명](expressions/README.md)) |
 | 넘어진 뒤 일어서기 | 아직 안 됨. 외피 모델이 나올 때까지 보류 |

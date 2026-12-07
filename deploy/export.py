@@ -28,9 +28,9 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "deploy/bundles"
-DEFAULT_POLICIES = ["paw-stride-v1", "paw-crouch-v1", "paw-sitdown-v1", "paw-fall-v1"]
-# Measured corrections that run outside a policy: turn-in-place rate -> yaw-rate command (controls/turn_rate.py).
-TURN_RATE_TABLES = {"paw-stride-v1": "controls.turn_rate"}
+DEFAULT_POLICIES = ["paw-stride-v2", "paw-stride-v1", "paw-crouch-v1", "paw-sitdown-v1", "paw-fall-v1"]
+# Measured corrections that run outside a policy: turn-in-place rate -> yaw-rate command (controls/turn_rate*.py).
+TURN_RATE_TABLES = {"paw-stride-v2": "controls.turn_rate_stride_v2", "paw-stride-v1": "controls.turn_rate"}
 SPEC_VERSION = 1
 
 

@@ -30,7 +30,7 @@ has been checked against the training environment, step by step (below).
 | `dry_run.py` | Runs the controller with no robot attached; prints mode changes and the time per step |
 | `calibration.example.json` | Template for the per-robot motor and IMU measurements (refused until marked measured) |
 
-Policies used (`ROLES` in `controller.py`): walk `paw-stride-v1`, crouch and greetings `paw-crouch-v1`, sit
+Policies used (`ROLES` in `controller.py`): walk `paw-stride-v2` (`paw-stride-v1` is also exported, as a fallback), crouch and greetings `paw-crouch-v1`, sit
 `paw-sitdown-v1`, fall `paw-fall-v1`.
 
 ## Checked against training
@@ -41,7 +41,7 @@ the episode:
 
 | Episode | Steps | Policy input | Action | Joint target (rad) |
 | --- | --- | --- | --- | --- |
-| Walk 0.17 m/s, turn 90°, walk while turning, stop | 600 | 2e-5 | 3e-5 | 6e-6 |
+| Walk 0.17 m/s, turn 90°, walk while turning, stop (`paw-stride-v2`) | 600 | 2e-5 | 4e-5 | 6e-6 |
 | Crouch 53 mm and back up | 350 | 4e-6 | 2e-6 | 2e-6 |
 | Sit down from standing | 200 | 2e-7 | 7e-7 | 3e-7 |
 | Protective fall, 0.8 m/s forward push | 150 | 2e-7 | 1e-5 | 2e-7 |
@@ -70,7 +70,7 @@ model. Nothing is copied by hand.
 | Training environment code (inputs, action mapping, head, arms, steering) | Port the change to `gom_runtime/`, re-record with `check_replay.py`, run the tests |
 | A training setting the runtime does not implement | `export.py` stops with the setting's name |
 | Greetings (`expressions/motions.py`) | `export.py` |
-| Turn-rate table (`controls/turn_rate.py`) | `export.py` |
+| Turn-rate tables (`controls/turn_rate*.py`, one per walk policy) | `export.py` |
 | Motors, board, IMU | Write a `RobotIO` for them; nothing else changes |
 
 `tests/walking/test_deploy.py` re-exports into a temporary folder and fails if the committed bundles are stale.

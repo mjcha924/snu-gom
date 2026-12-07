@@ -101,3 +101,6 @@ mostly accelerometer) knocked over the policies not trained with one when they s
 IMU with proper fusion (or a slow filter), and `s2r_c` onward tolerate it anyway. The walk-turn reward restored
 walking turns (`s2r_d`) but turns under ~6 °/s are still mostly ignored. `s2r_e` fixed the sideways drift and the weak
 motors but lost delay tolerance (even inside its training range), walking turns and stride length: not used.
+
+`s2r_d` is now the walk: [`policies/paw-stride-v2`](../../policies/paw-stride-v2/README.md), with its own turn-in-place
+table ([`controls/turn_rate_stride_v2.py`](../../controls/turn_rate_stride_v2.py)).

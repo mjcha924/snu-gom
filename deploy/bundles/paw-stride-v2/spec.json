@@ -1,0 +1,288 @@
+{
+ "spec_version": 1,
+ "policy": "paw-stride-v2",
+ "task": "walk",
+ "robot_model": "v2_direct_paw",
+ "model_hash": "367a3824b76decd3",
+ "control_dt": 0.02,
+ "default_pose": {
+  "left_hip_yaw_joint": 0.0,
+  "left_hip_roll_joint": 0.0,
+  "left_hip_pitch_joint": 0.225,
+  "left_knee_pitch_joint": 0.45,
+  "left_ankle_pitch_joint": -0.225,
+  "right_hip_yaw_joint": 0.0,
+  "right_hip_roll_joint": 0.0,
+  "right_hip_pitch_joint": 0.225,
+  "right_knee_pitch_joint": -0.45,
+  "right_ankle_pitch_joint": -0.225,
+  "neck_yaw_joint": 0.0,
+  "neck_pitch_joint": 0.0,
+  "left_shoulder_joint": 0.0,
+  "right_shoulder_joint": 0.0
+ },
+ "limits": {
+  "neck_yaw_joint": [
+   -1.53989000149,
+   1.60170999993
+  ],
+  "neck_pitch_joint": [
+   -0.539999006261,
+   0.507198998721
+  ],
+  "right_hip_yaw_joint": [
+   -0.523598775598,
+   0.523598775598
+  ],
+  "right_hip_roll_joint": [
+   -0.349065850399,
+   0.349065850399
+  ],
+  "right_hip_pitch_joint": [
+   -0.436332312999,
+   1.74532925199
+  ],
+  "right_knee_pitch_joint": [
+   -2.00712863979,
+   1.0471975512
+  ],
+  "right_ankle_pitch_joint": [
+   -0.785398163397,
+   0.785398163397
+  ],
+  "left_hip_yaw_joint": [
+   -0.523598775598,
+   0.523598775598
+  ],
+  "left_hip_roll_joint": [
+   -0.349065850399,
+   0.349065850399
+  ],
+  "left_hip_pitch_joint": [
+   -0.436332312999,
+   1.74532925199
+  ],
+  "left_knee_pitch_joint": [
+   -1.0471975512,
+   2.00712863979
+  ],
+  "left_ankle_pitch_joint": [
+   -0.785398163397,
+   0.785398163397
+  ],
+  "left_shoulder_joint": [
+   -1.0471975512,
+   1.0471975512
+  ],
+  "right_shoulder_joint": [
+   -1.0471975512,
+   1.0471975512
+  ]
+ },
+ "motors": {
+  "position_p_gain": 3200.0,
+  "position_p_gain_trained_range": [
+   2000.0,
+   4800.0
+  ],
+  "supply_voltage": 5.0,
+  "xc330_joints": [
+   "left_hip_pitch_joint",
+   "left_knee_pitch_joint",
+   "right_hip_pitch_joint",
+   "right_knee_pitch_joint"
+  ],
+  "note": "Dynamixel position mode, firmware P gain as trained, I and D gain 0 (the simulated motor model)"
+ },
+ "observation": [
+  {
+   "kind": "ang_vel",
+   "scale": 0.25
+  },
+  {
+   "kind": "gravity"
+  },
+  {
+   "kind": "commands",
+   "scale": [
+    10.0,
+    10.0,
+    1.0
+   ]
+  },
+  {
+   "kind": "joint_pos",
+   "joints": [
+    "left_hip_yaw_joint",
+    "left_hip_roll_joint",
+    "left_hip_pitch_joint",
+    "left_knee_pitch_joint",
+    "left_ankle_pitch_joint",
+    "right_hip_yaw_joint",
+    "right_hip_roll_joint",
+    "right_hip_pitch_joint",
+    "right_knee_pitch_joint",
+    "right_ankle_pitch_joint",
+    "neck_yaw_joint",
+    "neck_pitch_joint"
+   ]
+  },
+  {
+   "kind": "joint_vel",
+   "joints": [
+    "left_hip_yaw_joint",
+    "left_hip_roll_joint",
+    "left_hip_pitch_joint",
+    "left_knee_pitch_joint",
+    "left_ankle_pitch_joint",
+    "right_hip_yaw_joint",
+    "right_hip_roll_joint",
+    "right_hip_pitch_joint",
+    "right_knee_pitch_joint",
+    "right_ankle_pitch_joint",
+    "neck_yaw_joint",
+    "neck_pitch_joint"
+   ],
+   "scale": 0.25
+  },
+  {
+   "kind": "last_action"
+  },
+  {
+   "kind": "clock"
+  }
+ ],
+ "action": {
+  "kind": "reference_offset",
+  "joints": [
+   "left_hip_yaw_joint",
+   "left_hip_roll_joint",
+   "left_hip_pitch_joint",
+   "left_knee_pitch_joint",
+   "left_ankle_pitch_joint",
+   "right_hip_yaw_joint",
+   "right_hip_roll_joint",
+   "right_hip_pitch_joint",
+   "right_knee_pitch_joint",
+   "right_ankle_pitch_joint"
+  ],
+  "scales": [
+   0.15,
+   0.32,
+   0.65,
+   0.95,
+   0.4,
+   0.15,
+   0.32,
+   0.65,
+   0.95,
+   0.4
+  ],
+  "filter": 0.5,
+  "speed_limits": [
+   6.0,
+   6.0,
+   4.5,
+   4.5,
+   6.0,
+   6.0,
+   6.0,
+   4.5,
+   4.5,
+   6.0
+  ],
+  "knee_min_flex": {
+   "left_knee_pitch_joint": 0.08,
+   "right_knee_pitch_joint": -0.08
+  }
+ },
+ "gait": {
+  "period": 0.55,
+  "stepping": true
+ },
+ "arms": {
+  "joints": [
+   "left_shoulder_joint",
+   "right_shoulder_joint"
+  ],
+  "amplitude": 0.3,
+  "forward_signs": [
+   1.0,
+   -1.0
+  ],
+  "swing_start": [
+   0.6,
+   0.1
+  ],
+  "full_at_speed": 0.1,
+  "ease_s": 0.2
+ },
+ "head": {
+  "joints": [
+   "neck_yaw_joint",
+   "neck_pitch_joint"
+  ],
+  "signs": [
+   -1.0,
+   1.0
+  ],
+  "limits": [
+   [
+    -1.53989000149,
+    1.60170999993
+   ],
+   [
+    -0.539999006261,
+    0.507198998721
+   ]
+  ],
+  "controller": "smooth",
+  "style": "waddle",
+  "waddle_yaw": 0.8,
+  "nod_deg": 4.0,
+  "cancel": 0.6,
+  "yaw_cap": 0.6,
+  "bandwidth_hz": 2.0,
+  "rate_limit": 3.0,
+  "steer_commands": true,
+  "turn_by_angle": true
+ },
+ "steering": {
+  "heading_gain": 1.0,
+  "rate_cap": 0.4,
+  "turn_by_angle": true,
+  "turn_step_deg": 45.0,
+  "first_step_deg": 30.0,
+  "turn_settle_deg": 4.0,
+  "turn_command_cap": 2.0,
+  "stepping_yaw": 0.05,
+  "stepping_speed": 0.005,
+  "trained_speed": 0.17,
+  "turn_rate_table": {
+   "command": [
+    -0.4,
+    -0.3,
+    -0.25,
+    -0.2,
+    -0.16,
+    0.16,
+    0.2,
+    0.25,
+    0.3,
+    0.4
+   ],
+   "measured": [
+    -0.734,
+    -0.396,
+    -0.233,
+    -0.111,
+    -0.037,
+    0.08,
+    0.159,
+    0.274,
+    0.397,
+    0.636
+   ]
+  }
+ }
+}

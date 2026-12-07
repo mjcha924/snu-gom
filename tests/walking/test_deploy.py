@@ -162,12 +162,13 @@ class PartsTests(unittest.TestCase):
 
     def test_turn_rate_table_matches_controls(self):
         sys.path.insert(0, str(ROOT))
-        from controls.turn_rate import command_for
+        from controls import turn_rate, turn_rate_stride_v2
         from gom_runtime.scripted import turn_command_for
 
-        table = json.loads((DEPLOY / "bundles/paw-stride-v1/spec.json").read_text())["steering"]["turn_rate_table"]
-        for rate in np.linspace(-0.8, 0.8, 33):
-            self.assertAlmostEqual(turn_command_for(rate, table), command_for(rate), places=12)
+        for policy, module in (("paw-stride-v1", turn_rate), ("paw-stride-v2", turn_rate_stride_v2)):
+            table = json.loads((DEPLOY / f"bundles/{policy}/spec.json").read_text())["steering"]["turn_rate_table"]
+            for rate in np.linspace(-0.8, 0.8, 33):
+                self.assertAlmostEqual(turn_command_for(rate, table), module.command_for(rate), places=12, msg=policy)
 
     def test_imu_mounting(self):
         mount = rotation(tilted(90, axis=2))  # IMU yawed 90 deg on the torso
